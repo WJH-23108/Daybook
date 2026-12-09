@@ -58,15 +58,13 @@ debug 包用的是 Android 默认 debug 证书 —— **两者签名不同，不
 ## 3. 项目结构
 
 ```
-app/src/main/java/com/daybook/journal/
+:app 模块 —— app/src/main/java/com/daybook/journal/
 ├── DaybookApplication.kt       Application：启动组件刷新订阅
 ├── MainActivity.kt             唯一 Activity：主题注入 + 深链翻译
 ├── core/
-│   ├── designsystem/           设计 token：颜色 / 字阶 / 圆角 / 动效
 │   ├── ui/                     通用组件：卡片 / 心情 / Emoji / 标签 / 空态
 │   └── util/                   DayKeys（本地日期键）、LocalImages（图片目录）
 ├── domain/
-│   ├── model/                  纯 Kotlin 模型：JournalEntry / EntryBlock / Mood …
 │   └── repository/             JournalRepository 接口（二期换云同步实现即可）
 ├── data/
 │   ├── local/                  Room：entity / dao / mapper / Database
@@ -82,7 +80,15 @@ app/src/main/java/com/daybook/journal/
 │   ├── settings/  review/      设置与随机回顾
 ├── tile/                       Quick Settings 磁贴
 └── widget/                     Glance 桌面组件
+
+:core 模块 —— core/src/main/java/com/daybook/journal/   （可独立发布，见 §11）
+├── core/designsystem/          设计 token：颜色 / 字阶 / 圆角 / 动效
+└── domain/model/               纯 Kotlin 模型：JournalEntry / EntryBlock / Mood …
 ```
+
+`designsystem` 与 `domain/model` 不依赖 App 内部任何其他层，所以拆成了独立的
+`:core` 库模块。**包名保持原样**，因此 `:app` 里的 import 一行都没改 ——
+Gradle 模块和 Java 包是两个维度，不必对齐。
 
 ## 4. 数据与 schema
 
@@ -173,3 +179,57 @@ app/src/main/java/com/daybook/journal/
 - `docs/03-组件与磁贴.md` —— 两种尺寸的布局、刷新策略、深链
 - `docs/04-验收清单.md` —— 对照验收标准的逐条核对
 - `CHANGELOG.md` —— 版本历史（App 内「设置 → 更新日志」读的就是它，构建时同步进 assets）
+
+## 11. 发布到 GitHub Packages
+
+`:core`（设计系统 + 领域模型）发布为 Maven 包，坐标：
+
+```kotlin
+implementation("com.daybook.journal:core:0.17.0")
+```
+
+### 自动发布（推荐）
+
+打 tag 就触发 `.github/workflows/publish-core.yml`，用仓库自带的 `GITHUB_TOKEN` 发布，
+不需要任何个人 token：
+
+```powershell
+git tag v0.18.0
+git push origin v0.18.0
+```
+
+版本号从 tag 推导（`v` 前缀去掉），所以不用手改 `core/build.gradle.kts`。
+
+### 本地手动发布
+
+需要一个带 `write:packages` 权限的 token，放在环境变量里（**别写进仓库**）：
+
+```powershell
+$env:GITHUB_ACTOR = "你的用户名"
+$env:GITHUB_TOKEN = "ghp_按需临时生成"
+$env:RELEASE_VERSION = "0.17.0"   # 可省略，默认取 core/build.gradle.kts
+.\build.ps1 :core:publishReleasePublicationToGitHubPackagesRepository
+```
+
+### 别人怎么用
+
+GitHub Packages 的 Maven 仓库**要求认证才能读**，即使仓库是公开的。
+所以下游项目得在 `~/.gradle/gradle.properties` 里配一个带 `read:packages` 的 token：
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositories {
+        maven {
+            url = uri("https://maven.pkg.github.com/WJH-23108/Daybook")
+            credentials {
+                username = providers.gradleProperty("gpr.user").orNull
+                password = providers.gradleProperty("gpr.token").orNull
+            }
+        }
+    }
+}
+```
+
+> 这是 GitHub Packages 的已知限制：它的 Maven 仓库不像 Maven Central 那样匿名可读。
+> 如果想让别人零配置依赖，需要再发一份到 Maven Central 或 JitPack。

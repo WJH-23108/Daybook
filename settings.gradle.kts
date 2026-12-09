@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Daybook"
 include(":app")
+include(":core")

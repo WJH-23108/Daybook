@@ -115,6 +115,9 @@ val syncChangelog by tasks.registering(Copy::class) {
 tasks.named("preBuild") { dependsOn(syncChangelog) }
 
 dependencies {
+    // 设计系统 token 与领域模型（源码在 :core，包名未变，import 无需调整）
+    implementation(project(":core"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

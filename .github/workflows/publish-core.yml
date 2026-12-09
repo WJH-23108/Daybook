@@ -1,0 +1,49 @@
+name: Publish core to GitHub Packages
+
+# 打 tag 就自动发布，不用再手动跑 gradle、也不用把 token 交给任何人
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "要发布的版本号（不含 v 前缀），留空则用当前 build.gradle.kts 里的值"
+        required: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # 发布到 GitHub Packages 必须
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # 仓库是在 Windows 上提交的，gradlew 没有可执行位，这里补上
+      - name: Make wrapper executable
+        run: chmod +x gradlew
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION=""
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "publishing version: ${VERSION:-<from build.gradle.kts>}"
+
+      - name: Publish :core
+        run: ./gradlew :core:publishReleasePublicationToGitHubPackagesRepository --no-daemon --stacktrace
+        env:
+          RELEASE_VERSION: ${{ steps.ver.outputs.version }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
