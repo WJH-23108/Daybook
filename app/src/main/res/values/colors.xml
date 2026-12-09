@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 启动窗口背景与 Compose 主题的 surface 保持一致，避免冷启动闪白/闪黑 -->
+    <color name="window_background">#FBF8F3</color>
+    <color name="ic_launcher_background">#EFE3D0</color>
+</resources>

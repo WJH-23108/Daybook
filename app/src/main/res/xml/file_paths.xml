@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  相机写入的临时文件目录，以及分享时对外暴露的图片目录。
+  两处都通过 FileProvider 授权，所以 App 不需要声明存储权限。
+-->
+<paths>
+    <cache-path name="capture" path="capture/" />
+    <files-path name="images" path="images/" />
+</paths>

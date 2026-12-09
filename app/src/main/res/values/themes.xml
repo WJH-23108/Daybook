@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      只负责「冷启动那一瞬间」的窗口底色，避免白屏或黑屏闪一下。
+
+      系统栏的图标颜色**不在这里配**：放在 values / values-night 会被系统深色模式决定，
+      而不是 App 里选的主题 —— 那会导致 App 内切换深浅色时状态栏不跟着变。
+      现在由 MainActivity 在主题变化时用 enableEdgeToEdge(SystemBarStyle) 显式指定。
+    -->
+    <style name="Theme.Daybook" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>

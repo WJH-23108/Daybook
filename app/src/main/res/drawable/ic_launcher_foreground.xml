@@ -1,0 +1,29 @@
+<!-- 图标前景：一页纸 + 三行字。内容控制在 108dp 画布中央 72dp 安全区内。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:pathData="M38,30 L70,30 L70,78 L38,78 Z"
+        android:fillColor="#FBF8F3"
+        android:strokeColor="#7A6A55"
+        android:strokeWidth="3.5" />
+
+    <path
+        android:pathData="M46,44 L62,44"
+        android:strokeColor="#7A6A55"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M46,54 L62,54"
+        android:strokeColor="#7A6A55"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M46,64 L56,64"
+        android:strokeColor="#7A6A55"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+</vector>

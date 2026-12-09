@@ -1,0 +1,639 @@
+package com.daybook.journal.feature.settings
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.daybook.journal.R
+import com.daybook.journal.core.util.clearCrashLog
+import com.daybook.journal.core.util.clearVoiceTrace
+import com.daybook.journal.core.util.readCrashLog
+import com.daybook.journal.core.util.readVoiceTrace
+import com.daybook.journal.core.ui.DaybookTopAppBar
+import com.daybook.journal.core.designsystem.DaybookSpacing
+import com.daybook.journal.data.local.entity.EntryStats
+import com.daybook.journal.data.settings.ThemeMode
+import com.daybook.journal.data.settings.UserSettings
+import com.daybook.journal.data.settings.VoiceModelTier
+
+/** 设置：统计、外观（深浅色 / 动态取色 / 字号 / 快速记录）、数据（占用、导出）、关于。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    onOpenChangelog: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val settings = state.settings
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // SAF 的 CreateDocument：由用户挑位置，App 不需要任何存储权限
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri -> uri?.let(viewModel::export) }
+
+    // 导入用 OpenDocument 选回那个 ZIP —— 同样不需要存储权限
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) viewModel.import(uri) }
+
+    LaunchedEffect(state.exportState) {
+        when (val export = state.exportState) {
+            is ExportUiState.Done -> {
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.settings_export_done, export.entryCount, export.imageCount),
+                )
+                viewModel.consumeExportState()
+            }
+
+            is ExportUiState.Failed -> {
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.settings_export_failed, export.message),
+                )
+                viewModel.consumeExportState()
+            }
+
+            else -> Unit
+        }
+    }
+
+    LaunchedEffect(state.importState) {
+        when (val import = state.importState) {
+            is ImportUiState.Done -> {
+                val message = if (import.skipped > 0) {
+                    context.getString(R.string.settings_import_done_partial, import.entryCount, import.skipped)
+                } else {
+                    context.getString(R.string.settings_import_done, import.entryCount)
+                }
+                snackbarHostState.showSnackbar(message)
+                viewModel.consumeImportState()
+            }
+
+            is ImportUiState.Failed -> {
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.settings_import_failed, import.message),
+                )
+                viewModel.consumeImportState()
+            }
+
+            else -> Unit
+        }
+    }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            DaybookTopAppBar(title = { Text(stringResource(R.string.nav_settings)) })
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = DaybookSpacing.screenHorizontal)
+                .padding(bottom = 24.dp),
+        ) {
+            // 统计放在最上面：打开设置第一眼就能看到自己写了多少
+            StatsCard(stats = state.stats, modifier = Modifier.padding(top = 8.dp))
+
+            SectionTitle(stringResource(R.string.settings_appearance))
+
+            SettingLabel(stringResource(R.string.settings_theme))
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                ThemeMode.entries.forEachIndexed { index, mode ->
+                    SegmentedButton(
+                        selected = settings.themeMode == mode,
+                        onClick = { viewModel.setThemeMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
+                        label = { Text(stringResource(mode.labelRes())) },
+                    )
+                }
+            }
+
+            SwitchRow(
+                title = stringResource(R.string.settings_dynamic_color),
+                subtitle = stringResource(R.string.settings_dynamic_color_desc),
+                checked = settings.dynamicColor,
+                onCheckedChange = viewModel::setDynamicColor,
+            )
+
+            SettingLabel(stringResource(R.string.settings_font_scale))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                UserSettings.FONT_SCALE_STEPS.forEach { scale ->
+                    FilterChip(
+                        selected = kotlin.math.abs(settings.fontScale - scale) < 0.01f,
+                        onClick = { viewModel.setFontScale(scale) },
+                        label = { Text(fontScaleLabel(scale)) },
+                    )
+                }
+            }
+
+            SwitchRow(
+                title = stringResource(R.string.settings_quick_capture),
+                subtitle = stringResource(R.string.settings_quick_capture_desc),
+                checked = settings.quickCapture,
+                onCheckedChange = viewModel::setQuickCapture,
+            )
+
+            SwitchRow(
+                title = stringResource(R.string.settings_protect_pinned),
+                subtitle = stringResource(R.string.settings_protect_pinned_desc),
+                checked = settings.protectPinned,
+                onCheckedChange = viewModel::setProtectPinned,
+            )
+
+            SectionTitle(stringResource(R.string.settings_data))
+            InfoRow(
+                title = stringResource(R.string.settings_storage),
+                value = formatBytes(state.imageBytes),
+            )
+            InfoRow(
+                title = stringResource(R.string.settings_privacy),
+                value = stringResource(R.string.settings_privacy_value),
+            )
+            /*
+             * 导出在左、导入在右，并排一行：两者是同一件事的两个方向，
+             * 分开两行反而让人以为它们各自独立。
+             */
+            Row(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { exportLauncher.launch(viewModel.defaultExportFileName()) },
+                    enabled = state.exportState != ExportUiState.Running &&
+                        state.importState != ImportUiState.Running,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (state.exportState == ExportUiState.Running) {
+                                R.string.settings_export_running
+                            } else {
+                                R.string.settings_export
+                            },
+                        ),
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { importLauncher.launch(arrayOf("application/zip")) },
+                    enabled = state.importState != ImportUiState.Running &&
+                        state.exportState != ExportUiState.Running,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (state.importState == ImportUiState.Running) {
+                                R.string.settings_import_running
+                            } else {
+                                R.string.settings_import
+                            },
+                        ),
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.settings_export_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+
+            /*
+             * 语音模型单独成项，而不是只在「点麦克风」时才出现：
+             * 228MB 的下载如果只藏在一个按钮后面，弹窗一关就没地方找回来了。
+             */
+            SectionTitle(stringResource(R.string.settings_voice))
+
+            /*
+             * 档位放在最上面：它决定了下面「识别模型」那一行显示哪个文件、以及要下多少。
+             * 换档之后旧文件会被自动删掉，新档位需要重新下载 —— 这一点写在下面的说明里。
+             */
+            SettingLabel(stringResource(R.string.settings_voice_tier))
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                VoiceModelTier.entries.forEachIndexed { index, tier ->
+                    SegmentedButton(
+                        selected = state.settings.voiceModelTier == tier,
+                        onClick = { viewModel.setVoiceModelTier(tier) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = VoiceModelTier.entries.size,
+                        ),
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (tier) {
+                                        VoiceModelTier.BASE -> R.string.settings_voice_tier_base
+                                        VoiceModelTier.SMALL -> R.string.settings_voice_tier_small
+                                    },
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.settings_voice_tier_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+
+            InfoRow(
+                title = stringResource(R.string.settings_voice_model),
+                value = when {
+                    state.voiceModel.downloading && state.voiceModel.percent >= 0 ->
+                        stringResource(R.string.voice_model_progress, state.voiceModel.percent)
+
+                    state.voiceModel.downloading -> stringResource(R.string.voice_model_connecting)
+                    state.voiceModel.ready -> stringResource(R.string.settings_voice_model_ready)
+                    else -> stringResource(R.string.settings_voice_model_missing)
+                },
+            )
+            if (state.voiceModel.downloading) {
+                if (state.voiceModel.percent >= 0) {
+                    LinearProgressIndicator(
+                        progress = { state.voiceModel.percent / 100f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                }
+            }
+            if (!state.voiceModel.ready) {
+                OutlinedButton(
+                    onClick = viewModel::downloadVoiceModel,
+                    enabled = !state.voiceModel.downloading,
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
+                    Text(stringResource(R.string.voice_model_download))
+                }
+            }
+            state.voiceModel.error?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.settings_voice_model_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+
+            SectionTitle(stringResource(R.string.settings_about))
+            InfoRow(
+                title = stringResource(R.string.settings_version),
+                value = appVersion(),
+            )
+            SettingLink(
+                title = stringResource(R.string.settings_changelog),
+                onClick = onOpenChangelog,
+            )
+
+            // 有崩溃记录才显示 —— 平时没这行，出问题时才冒出来
+            val context = LocalContext.current
+            var crashLog by remember { mutableStateOf(readCrashLog(context)) }
+            var showCrash by remember { mutableStateOf(false) }
+            crashLog?.let {
+                SettingLink(
+                    title = stringResource(R.string.settings_crash_log),
+                    onClick = { showCrash = true },
+                )
+            }
+
+            // 语音模块的执行记录：原生层崩溃拿不到堆栈，靠这个看卡在哪一步
+            val voiceTrace = remember { readVoiceTrace(context) }
+            var showTrace by remember { mutableStateOf(false) }
+            voiceTrace?.let {
+                SettingLink(
+                    title = stringResource(R.string.settings_voice_trace),
+                    onClick = { showTrace = true },
+                )
+            }
+
+            if (showTrace) {
+                AlertDialog(
+                    onDismissRequest = { showTrace = false },
+                    title = { Text(stringResource(R.string.settings_voice_trace)) },
+                    text = {
+                        Text(
+                            text = voiceTrace.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showTrace = false }) {
+                            Text(stringResource(R.string.action_close))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                clearVoiceTrace(context)
+                                showTrace = false
+                            },
+                        ) {
+                            Text(stringResource(R.string.settings_voice_trace_clear))
+                        }
+                    },
+                )
+            }
+
+            if (showCrash) {
+                AlertDialog(
+                    onDismissRequest = { showCrash = false },
+                    title = { Text(stringResource(R.string.settings_crash_log)) },
+                    text = {
+                        Text(
+                            text = crashLog.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showCrash = false }) {
+                            Text(stringResource(R.string.action_close))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                clearCrashLog(context)
+                                crashLog = null
+                                showCrash = false
+                            },
+                        ) {
+                            Text(stringResource(R.string.settings_crash_log_clear))
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 统计卡：三个数字并排。
+ *
+ * 数字用 headline 字号、单位小一号放在旁边 —— 一眼看到的是「我有 128 篇」，而不是「128 篇日记」这串字。
+ */
+@Composable
+private fun StatsCard(stats: EntryStats, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatItem(
+            value = stats.entryCount.toString(),
+            unit = stringResource(R.string.stats_unit_entry),
+            label = stringResource(R.string.stats_entries),
+            modifier = Modifier.weight(1f),
+        )
+        StatDivider()
+        StatItem(
+            value = stats.totalChars.toString(),
+            unit = stringResource(R.string.stats_unit_char),
+            label = stringResource(R.string.stats_chars),
+            modifier = Modifier.weight(1f),
+        )
+        StatDivider()
+        StatItem(
+            value = stats.activeDays.toString(),
+            unit = stringResource(R.string.stats_unit_day),
+            label = stringResource(R.string.stats_days),
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun StatItem(value: String, unit: String, label: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = unit,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 3.dp, bottom = 3.dp),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun StatDivider() {
+    VerticalDivider(
+        modifier = Modifier.padding(vertical = 4.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+/**
+ * 分组标题。
+ *
+ * 组与组之间留足 28dp，而标题到它自己的第一行只隔 6dp —— 靠这个「上远下近」的关系
+ * 把层级表达清楚，比堆一圈分隔线更干净。
+ */
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 28.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun SettingLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun InfoRow(title: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // 与 SettingLink / SwitchRow 同一行高：设置页里所有行要看起来像一条线
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** 可点击的条目，右侧带箭头 —— 与 InfoRow 用同一套左右边距和行高，保证视觉对齐。 */
+@Composable
+private fun SettingLink(title: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 12.dp),
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_ph_caret_right),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun appVersion(): String {
+    val context = LocalContext.current
+    return remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "—"
+    }
+}
+
+private fun ThemeMode.labelRes(): Int = when (this) {
+    ThemeMode.SYSTEM -> R.string.settings_theme_system
+    ThemeMode.LIGHT -> R.string.settings_theme_light
+    ThemeMode.DARK -> R.string.settings_theme_dark
+}
+
+private fun fontScaleLabel(scale: Float): String = when {
+    scale < 1f -> "小"
+    scale == 1f -> "标准"
+    scale < 1.2f -> "大"
+    else -> "特大"
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes <= 0L -> "0 MB"
+    bytes < 1024 * 1024 -> "%.0f KB".format(bytes / 1024.0)
+    else -> "%.1f MB".format(bytes / 1024.0 / 1024.0)
+}

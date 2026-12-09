@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 见 values/themes.xml 的说明：系统栏由 MainActivity 显式控制，不在这里配。 -->
+    <style name="Theme.Daybook" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>

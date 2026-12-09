@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from Phosphor Icons — https://phosphoricons.com -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path android:pathData="M112,60 A16,16 0 1,0 144,60 A16,16 0 1,0 112,60 Z"
+        android:fillColor="#FF000000" />
+    <path android:pathData="M112,128 A16,16 0 1,0 144,128 A16,16 0 1,0 112,128 Z"
+        android:fillColor="#FF000000" />
+    <path android:pathData="M112,196 A16,16 0 1,0 144,196 A16,16 0 1,0 112,196 Z"
+        android:fillColor="#FF000000" />
+</vector>

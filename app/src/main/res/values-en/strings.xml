@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Daybook</string>
+
+    <string name="nav_timeline">Timeline</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="fab_new_entry">New entry</string>
+
+    <string name="action_back">Back</string>
+    <string name="action_more">More</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_done">Done</string>
+    <string name="action_close">Close</string>
+    <string name="action_share">Share</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_deselect_all">Deselect all</string>
+
+    <string name="empty_timeline_title">No entries yet</string>
+    <string name="empty_timeline_subtitle">Tap the button below to start</string>
+    <string name="empty_placeholder">Coming soon</string>
+
+    <!-- Editor -->
+    <string name="editor_saved">Saved</string>
+    <string name="editor_pin">Pin</string>
+    <string name="editor_unpin">Unpin</string>
+    <string name="editor_paste_image">Paste image</string>
+    <string name="editor_delete">Delete entry</string>
+    <string name="editor_delete_confirm_title">Delete this entry?</string>
+    <string name="editor_delete_confirm_text">This cannot be undone. Its images are removed too.</string>
+    <string name="editor_gallery">Gallery</string>
+    <string name="editor_camera">Camera</string>
+    <string name="editor_emoji">Emoji</string>
+    <string name="editor_clipboard_empty">No image in clipboard</string>
+    <string name="editor_copy">Copy text</string>
+    <string name="editor_share">Share</string>
+
+    <!-- Timeline -->
+    <string name="timeline_review">Random review</string>
+    <string name="timeline_pin">Pin</string>
+    <string name="timeline_unpin">Unpin</string>
+    <string name="timeline_copy">Copy text</string>
+    <string name="timeline_copied">Text copied</string>
+    <string name="timeline_nothing_to_copy">This entry is still empty</string>
+    <string name="timeline_selected_count">%1$d selected</string>
+    <string name="timeline_delete_selected">Delete</string>
+    <string name="timeline_delete_selected_confirm">Delete %1$d selected entries?</string>
+    <string name="timeline_share">Share</string>
+    <string name="timeline_share_title">Share entry</string>
+    <string name="timeline_deleted_one">Deleted 1 entry</string>
+    <string name="timeline_deleted_many">Deleted %1$d entries</string>
+    <string name="timeline_nothing_to_share">Nothing to share in the selected entries</string>
+    <string name="share_image_missing">Image file is missing, cannot share</string>
+
+    <!-- Calendar -->
+    <string name="calendar_day_empty">No entry on this day</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_image_only">[Photo]</string>
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+
+    <!-- Search -->
+    <string name="search_hint">Search text…</string>
+    <string name="search_idle_title">Looking for something?</string>
+    <string name="search_idle_subtitle">Type a keyword to find what you once wrote</string>
+    <string name="search_empty_title">Nothing found</string>
+    <string name="search_empty_subtitle">Try another word</string>
+    <string name="search_result_count">%1$d entries</string>
+
+    <!-- Review -->
+    <string name="review_title">Random review</string>
+    <string name="review_shuffle">Shuffle</string>
+    <string name="review_open">Edit</string>
+    <string name="review_empty_title">Nothing to look back on yet</string>
+    <string name="review_empty_subtitle">Write a few entries first</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Dynamic color</string>
+    <string name="settings_dynamic_color_desc">Follow wallpaper colors on API 31+</string>
+    <string name="settings_font_scale">Text size</string>
+    <string name="settings_quick_capture">Quick capture</string>
+    <string name="settings_quick_capture_desc">Open straight into the editor</string>
+    <string name="settings_protect_pinned">Protect pinned</string>
+    <string name="settings_protect_pinned_desc">Pinned entries cannot be deleted</string>
+    <string name="timeline_pinned_protected_one">This entry is pinned and protected</string>
+    <string name="timeline_pinned_protected_many">Skipped %1$d pinned entries</string>
+    <string name="timeline_voice_input">Voice input</string>
+    <string name="timeline_voice_preparing">Preparing…</string>
+    <string name="timeline_voice_preparing_hint">Loading the speech model, one moment</string>
+    <string name="timeline_voice_listening">Listening…</string>
+    <string name="timeline_voice_hint">Tap Done when you finish; it takes a second</string>
+    <string name="timeline_voice_elapsed">Listening, %1$s s</string>
+    <string name="timeline_voice_done">Done</string>
+    <string name="timeline_voice_empty">Didn\'t catch that, try again</string>
+    <string name="timeline_voice_denied">Microphone permission is required</string>
+    <string name="voice_model_needed_title">Speech model required</string>
+    <string name="voice_model_needed_hint">Voice input needs a one-time download of the speech model, about 465 MB — Wi-Fi recommended. After that it runs fully offline.</string>
+    <string name="voice_model_download">Download</string>
+    <string name="voice_model_downloading_title">Downloading speech model</string>
+    <string name="voice_model_progress">%1$d%% downloaded</string>
+    <string name="voice_model_connecting">Connecting…</string>
+    <string name="voice_model_background">Continue in background</string>
+    <string name="voice_transcribing_title">Transcribing…</string>
+    <string name="voice_transcribing_hint">Turning your recording into text, one moment</string>
+    <string name="voice_transcribing_background">Continue in background</string>
+    <string name="voice_model_ready">Speech model ready</string>
+    <string name="voice_model_failed">Download failed: %1$s</string>
+    <string name="settings_voice">Voice</string>
+    <string name="settings_voice_tier">Model tier</string>
+    <string name="settings_voice_tier_base">Fast</string>
+    <string name="settings_voice_tier_small">Accurate</string>
+    <string name="settings_voice_tier_hint">Fast is about 141 MB — quicker to download and transcribe, average accuracy. Accurate is about 465 MB — better results, longer waits. Switching tiers requires a fresh download.</string>
+    <string name="settings_voice_model">Recognition model</string>
+    <string name="settings_voice_model_ready">Downloaded</string>
+    <string name="settings_voice_model_missing">Not downloaded</string>
+    <string name="settings_voice_model_hint">Used for offline speech recognition, about 465 MB — download over Wi-Fi. One download is enough; recognition itself never goes online.</string>
+    <string name="settings_crash_log">Last crash log</string>
+    <string name="settings_crash_log_clear">Clear</string>
+    <string name="settings_voice_trace">Voice diagnostics</string>
+    <string name="settings_voice_trace_clear">Clear</string>
+    <string name="settings_stats">Stats</string>
+    <string name="stats_entries">Entries</string>
+    <string name="stats_chars">Characters</string>
+    <string name="stats_days">Active days</string>
+    <string name="stats_unit_entry">entries</string>
+    <string name="stats_unit_char">chars</string>
+    <string name="stats_unit_day">days</string>
+    <string name="settings_data">Data</string>
+    <string name="settings_storage">Image storage</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_value">On this device only</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_changelog">Changelog</string>
+    <string name="settings_export">Export all entries</string>
+    <string name="settings_export_running">Exporting…</string>
+    <string name="settings_export_hint">One ZIP: entries.json + Markdown + images</string>
+    <string name="settings_export_done">Exported %1$d entries and %2$d images</string>
+    <string name="settings_export_failed">Export failed: %1$s</string>
+    <string name="settings_import">Import</string>
+    <string name="settings_import_running">Importing…</string>
+    <string name="settings_import_done">Imported %1$d entries</string>
+    <string name="settings_import_done_partial">Imported %1$d entries, skipped %2$d unreadable ones</string>
+    <string name="settings_import_failed">Import failed: %1$s</string>
+
+    <!-- Changelog -->
+    <string name="changelog_title">Changelog</string>
+    <string name="changelog_empty">No records yet</string>
+
+    <!-- Home screen widget -->
+    <string name="widget_label">Latest entry</string>
+    <string name="widget_description">Shows your latest entry\'s summary, mood and photo, with quick actions</string>
+    <string name="widget_new_entry">New</string>
+    <string name="widget_review">Review</string>
+    <string name="widget_empty_title">No entries yet</string>
+    <string name="widget_empty_action">Write one</string>
+
+    <!-- Quick settings tile -->
+    <string name="tile_label">Write journal</string>
+    <string name="tile_written_today">Written today</string>
+</resources>

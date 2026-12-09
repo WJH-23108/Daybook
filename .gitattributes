@@ -1,0 +1,25 @@
+# 统一换行符，避免 Windows / macOS / Linux 协作时整文件 diff
+* text=auto
+
+# 这两个必须在非 Windows 平台保持 LF，否则会报 "bad interpreter"
+gradlew    text eol=lf
+*.sh       text eol=lf
+*.bat      text eol=crlf
+
+*.kt      text diff=kotlin
+*.kts     text diff=kotlin
+*.xml     text
+*.md      text
+*.json    text
+*.toml    text
+*.properties text
+
+# 二进制文件：不要让 git 尝试做文本 diff 或换行转换
+*.apk     binary
+*.aar     binary
+*.jar     binary
+*.jks     binary
+*.png     binary
+*.jpg     binary
+*.webp    binary
+*.zip     binary
