@@ -55,9 +55,15 @@ internal val LightColors = lightColorScheme(
     inversePrimary = Color(0xFFDCC7A8),
 )
 
-/** 搜索命中词的高亮底色。用黄色，深浅两套：浅色下是荧光笔感，深色下压低亮度免得刺眼。 */
-internal val SearchHighlightDay = Color(0xFFFFF176)
-internal val SearchHighlightNight = Color(0xFF7A6A1F)
+/**
+ * 搜索命中词的高亮底色。用黄色，深浅两套：浅色下是荧光笔感，深色下压低亮度免得刺眼。
+ *
+ * 这两个是 public 而不是 internal：`:app` 的搜索页要用它们，而 `internal` 的可见
+ * 范围是「同一个 Gradle 模块」。本文件拆到 `:core` 后，`internal` 会直接挡在模块边界上。
+ * 顺带一提，设计 token 本来就应该对外可见 —— 下游要复刻同一套配色靠的就是它。
+ */
+val SearchHighlightDay = Color(0xFFFFF176)
+val SearchHighlightNight = Color(0xFF7A6A1F)
 internal val DarkColors = darkColorScheme(
     primary = Color(0xFFDCC7A8),
     onPrimary = Color(0xFF3A2E1B),
