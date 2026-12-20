@@ -10,6 +10,13 @@ on:
         description: "要发布的版本号（不含 v 前缀），留空则用当前 build.gradle.kts 里的值"
         required: false
 
+# 一次推多个 tag 时，这些 run 会同时抢 GitHub Packages，v0.18.2 就因此失败过。
+# 同一个 concurrency group 保证排队串行执行；cancel-in-progress 必须为 false，
+# 否则后一个 tag 会把前一个的发布会直接取消。
+concurrency:
+  group: publish-core
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
