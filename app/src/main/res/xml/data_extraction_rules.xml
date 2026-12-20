@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ 的数据提取规则。
+
+  日记属于最不该离开本机的那类数据，所以两个通道全部关掉：
+    · cloud-backup    —— 不允许系统把数据库和图片备份到云端
+    · device-transfer —— 不允许换机时由系统自动搬运
+
+  想迁移数据只能走 App 内的「设置 → 导出」，用户自己决定文件去哪。
+  （`android:allowBackup="false"` 已经挡住旧版本行为，这里是显式声明，
+  不依赖各厂商对 allowBackup 的实现差异。）
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="file" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="file" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>

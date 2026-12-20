@@ -1,24 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from Phosphor Icons — https://phosphoricons.com -->
+<!--
+  Google Material Symbols Outlined — https://fonts.google.com/icons
+  符号名：mood
+  许可：Apache License 2.0
+
+  由 tools/convert-icons.py 从官方 SVG 转换而来。
+  尺寸保持 24dp，与替换前的图标一致，布局与各处 Modifier.size() 无需改动。
+
+  关于那个 group：官方 SVG 的 viewBox 是 "0 -960 960 960"，即 Y 轴起点在 -960，
+  路径坐标因此是负的（实测 -880 ~ 920）。Android VectorDrawable 的视口从 0 开始，
+  直接照搬会让图标整体跑到画布上方、一半被裁掉。
+  所以外面套一层 group 整体下移 960，把坐标系对齐回 0~960。
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="256"
-    android:viewportHeight="256">
-    <path android:pathData="M168,152c-8.3,14.35-22.23,24-40,24s-31.7-9.65-40-24"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF000000"
-        android:strokeWidth="24"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path android:pathData="M32,128 A96,96 0 1,0 224,128 A96,96 0 1,0 32,128 Z"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF000000"
-        android:strokeWidth="24"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path android:pathData="M76,108 A16,16 0 1,0 108,108 A16,16 0 1,0 76,108 Z"
-        android:fillColor="#FF000000" />
-    <path android:pathData="M148,108 A16,16 0 1,0 180,108 A16,16 0 1,0 148,108 Z"
-        android:fillColor="#FF000000" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:pathData="M620-520q25 0 42.5-17.5T680-580q0-25-17.5-42.5T620-640q-25 0-42.5 17.5T560-580q0 25 17.5 42.5T620-520Zm-280 0q25 0 42.5-17.5T400-580q0-25-17.5-42.5T340-640q-25 0-42.5 17.5T280-580q0 25 17.5 42.5T340-520Zm140 260q68 0 123.5-38.5T684-400H276q25 63 80.5 101.5T480-260Zm0 180q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-400Zm0 320q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Z"
+            android:fillColor="#FF000000" />
+    </group>
 </vector>

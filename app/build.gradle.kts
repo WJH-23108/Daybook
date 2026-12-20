@@ -24,9 +24,12 @@ android {
     defaultConfig {
         applicationId = "com.daybook.journal"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 59
-        versionName = "0.17.0"
+        // targetSdk 35 是当前的上架硬门槛（Android 15 行为变更：强制 edge-to-edge）。
+        // 升级后需要真机确认：状态栏/导航栏不再自动避让，Compose 侧靠
+        // `enableEdgeToEdge()` + `WindowInsets` 处理，不能再依赖系统自动留边。
+        targetSdk = 35
+        versionCode = 68
+        versionName = "0.18.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -92,6 +95,31 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+
+            /*
+             * Robolectric 需要一个可写的 user.home 来放下载锁和 android-all 缓存。
+             * 默认的 `C:\Users\<名字>` 在某些环境（受限账户、CI 容器）不可写，
+             * 表现为每个测试都报 `Couldn't create lock file ...robolectric-download-lock`。
+             *
+             * 这里把 user.home 交给环境变量 ROBOLECTRIC_HOME 决定：
+             * 不设就走系统默认，行为与原来完全一致；设了就绕开不可写的家目录。
+             */
+            all {
+                it.systemProperty("user.home", System.getenv("ROBOLECTRIC_HOME") ?: System.getProperty("user.home"))
+                /*
+                 * 测试 JVM 必须有一个可写的临时目录。
+                 *
+                 * 之前靠命令行 `-Djava.io.tmpdir=...` 传给 Gradle daemon，但那个值会被
+                 * 测试 JVM 继承 —— 而命令行传进来的目录在部分环境下测试进程无权写入，
+                 * JUnit 平台的 TempDirectory 初始化直接抛 AccessDeniedException，
+                 * 表现为**所有** Robolectric 测试报 ExceptionInInitializerError。
+                 *
+                 * 这里显式钉一个可写目录；环境变量 TEST_TMPDIR 可覆盖，不设则用系统默认。
+                 */
+                System.getenv("TEST_TMPDIR")?.let { dir ->
+                    it.systemProperty("java.io.tmpdir", dir)
+                }
+            }
         }
     }
 }

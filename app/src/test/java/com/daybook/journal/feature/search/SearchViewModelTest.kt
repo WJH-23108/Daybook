@@ -98,9 +98,13 @@ class SearchViewModelTest {
         override suspend fun saveEntry(detail: EntryDetail) = Unit
         override suspend fun setMood(entryId: String, mood: Mood?, moodEmoji: String?) = Unit
         override suspend fun setPinned(entryId: String, pinned: Boolean) = Unit
+        override suspend fun setPinnedForEntries(entryIds: List<String>, pinned: Boolean) = Unit
         override suspend fun deleteEntry(entryId: String) = Unit
+        override suspend fun deleteEntries(entryIds: List<String>) = Unit
         override suspend fun restoreEntry(entryId: String) = Unit
+        override suspend fun restoreEntries(entryIds: List<String>) = Unit
         override suspend fun purgeEntry(entryId: String) = Unit
+        override suspend fun purgeEntries(entryIds: List<String>) = Unit
         override suspend fun purgeExpiredDeletions(olderThan: Long) = Unit
         override suspend fun rememberEmoji(emoji: String) = Unit
         override suspend fun addImage(image: JournalImage) = Unit

@@ -79,6 +79,14 @@ class RoomJournalRepository @Inject constructor(
             .map { rows -> rows.associate { it.dayKey to it.count } }
 
     override fun observeStats(): Flow<EntryStats> = entryDao.observeStats()
+        /*
+         * 统计是全表聚合（COUNT / SUM / COUNT DISTINCT），而它挂在 entries 表的
+         * 失效通知上 —— 编辑器自动保存每 400ms 写一次，就触发一次全表聚合，
+         * 而写日记期间这三个数字几乎从不变化。
+         *
+         * 挡掉内容没变的重复发射，设置页的统计就不会被无谓地重组。
+         */
+        .distinctUntilChanged()
 
     override fun observeRecentEmoji(limit: Int): Flow<List<String>> =
         recentEmojiDao.observeRecent(limit)
@@ -173,6 +181,18 @@ class RoomJournalRepository @Inject constructor(
         )
     }
 
+    override suspend fun setPinnedForEntries(entryIds: List<String>, pinned: Boolean) {
+        // `IN ()` 是语法错误，空列表必须在这里挡住
+        if (entryIds.isEmpty()) return
+        val now = System.currentTimeMillis()
+        entryDao.updatePinnedForIds(
+            ids = entryIds,
+            pinned = pinned,
+            pinnedAt = if (pinned) now else null,
+            updatedAt = now,
+        )
+    }
+
     /**
      * 软删除。
      *
@@ -183,8 +203,18 @@ class RoomJournalRepository @Inject constructor(
         entryDao.softDelete(entryId, System.currentTimeMillis())
     }
 
+    override suspend fun deleteEntries(entryIds: List<String>) {
+        if (entryIds.isEmpty()) return
+        entryDao.softDeleteIds(entryIds, System.currentTimeMillis())
+    }
+
     override suspend fun restoreEntry(entryId: String) {
         entryDao.restore(entryId)
+    }
+
+    override suspend fun restoreEntries(entryIds: List<String>) {
+        if (entryIds.isEmpty()) return
+        entryDao.restoreIds(entryIds)
     }
 
     /** 真删。blocks 由外键 CASCADE 带走。 */
@@ -192,8 +222,13 @@ class RoomJournalRepository @Inject constructor(
         entryDao.purge(entryId)
     }
 
+    override suspend fun purgeEntries(entryIds: List<String>) {
+        if (entryIds.isEmpty()) return
+        entryDao.purgeIds(entryIds)
+    }
+
     override suspend fun purgeExpiredDeletions(olderThan: Long) {
-        entryDao.softDeletedBefore(olderThan).forEach { entryDao.purge(it) }
+        entryDao.purgeSoftDeletedBefore(olderThan)
     }
 
     override suspend fun rememberEmoji(emoji: String) {

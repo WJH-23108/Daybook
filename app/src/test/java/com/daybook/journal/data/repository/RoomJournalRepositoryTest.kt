@@ -26,9 +26,14 @@ import org.robolectric.annotation.Config
  * 仓库层的行为测试：真的起一个内存 Room，跑真的 SQL。
  *
  * 这些用例覆盖的正是最容易出错的地方 —— 外键级联、块顺序、孤儿图片判定、搜索与渲染顺序。
+ *
+ * 用普通的 [android.app.Application]：真的 [com.daybook.journal.DaybookApplication] 一启动
+ * 就会在后台订阅数据库来刷新桌面组件；测试里关掉内存数据库之后它还在跑，隔一会儿就会把
+ * 「数据库已关闭」的异常抛到下一个用例的 runTest 里（经典的 UncaughtExceptionsBeforeTest 抖动）。
+ * 这里测的是仓库和 SQL，不需要那个后台订阅。
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = android.app.Application::class)
 class RoomJournalRepositoryTest {
 
     private lateinit var db: DaybookDatabase
@@ -281,6 +286,7 @@ class RoomJournalRepositoryTest {
         assertThat(repository.randomEntry()?.id).isEqualTo(id)
     }
 
+
     @Test
     fun `recent emoji keeps the newest first`() = runTest {
         repository.rememberEmoji("😄")
@@ -363,5 +369,121 @@ class RoomJournalRepositoryTest {
         val card = repository.observeTimelineCards().first().single()
         assertThat(card.thumbNames).isEmpty()
         assertThat(card.hasImages).isFalse()
+    }
+
+    // ---------- 批量操作 ----------
+
+    @Test
+    fun `batch pinning applies to every id and leaves the others alone`() = runTest {
+        val a = createAndSave(20261014, "甲")
+        val b = createAndSave(20261014, "乙")
+        val untouched = createAndSave(20261014, "丙")
+
+        repository.setPinnedForEntries(listOf(a, b), pinned = true)
+
+        val pinned = repository.observeTimeline().first().filter { it.pinned }.map { it.id }
+        assertThat(pinned).containsExactly(a, b)
+        assertThat(repository.getDetail(untouched)!!.entry.pinned).isFalse()
+    }
+
+    @Test
+    fun `batch unpinning clears pinnedAt so the sort falls back to createdAt`() = runTest {
+        val a = createAndSave(20261014, "甲")
+        val b = createAndSave(20261013, "乙")
+        repository.setPinnedForEntries(listOf(a, b), pinned = true)
+        // 两条都是置顶，pinnedAt 相同（同一批写入），只断言两篇都在置顶区
+        assertThat(repository.observeTimeline().first().take(2).map { it.id })
+            .containsExactly(a, b)
+
+        repository.setPinnedForEntries(listOf(a, b), pinned = false)
+
+        val cards = repository.observeTimeline().first()
+        assertThat(cards.none { it.pinned }).isTrue()
+        // 都未置顶了，回到按创建时间倒序：a（14 号）在 b（13 号）前面
+        assertThat(cards.map { it.id }).containsExactly(a, b).inOrder()
+    }
+
+    @Test
+    fun `batch pinning with an empty list is a no-op`() = runTest {
+        val a = createAndSave(20261014, "甲")
+
+        repository.setPinnedForEntries(emptyList(), pinned = true)
+
+        assertThat(repository.getDetail(a)!!.entry.pinned).isFalse()
+    }
+
+    @Test
+    fun `batch soft delete hides every id and batch restore brings them back`() = runTest {
+        val a = createAndSave(20261014, "甲")
+        val b = createAndSave(20261013, "乙")
+        val kept = createAndSave(20261012, "丙")
+
+        repository.deleteEntries(listOf(a, b))
+        assertThat(repository.observeTimeline().first().map { it.id }).containsExactly(kept)
+        // 软删除：行和块都还在
+        assertThat(db.blockDao().forEntry(a)).isNotEmpty()
+
+        repository.restoreEntries(listOf(a, b))
+
+        assertThat(repository.observeTimeline().first().map { it.id })
+            .containsExactly(a, b, kept)
+        assertThat(repository.getDetail(b)!!.blocks).isNotEmpty()
+    }
+
+    @Test
+    fun `batch delete and restore with empty lists are no-ops`() = runTest {
+        val a = createAndSave(20261014, "甲")
+
+        repository.deleteEntries(emptyList())
+        repository.restoreEntries(emptyList())
+
+        assertThat(repository.observeTimeline().first().map { it.id }).containsExactly(a)
+    }
+
+    @Test
+    fun `batch purge cascades to blocks`() = runTest {
+        val a = createAndSave(20261014, "甲")
+        val b = createAndSave(20261013, "乙")
+        repository.deleteEntries(listOf(a, b))
+
+        repository.purgeEntries(listOf(a, b))
+
+        assertThat(repository.observeTimeline().first()).isEmpty()
+        assertThat(db.blockDao().forEntry(a)).isEmpty()
+        assertThat(db.blockDao().forEntry(b)).isEmpty()
+        assertThat(repository.getDetail(a)).isNull()
+    }
+
+    @Test
+    fun `purging expired deletions removes only the ones past the cutoff`() = runTest {
+        val fresh = createAndSave(20261014, "刚删的")
+        val stale = createAndSave(20261013, "早就删了的")
+        repository.deleteEntries(listOf(fresh, stale))
+        // 让 stale 的软删除时间落到很久以前
+        db.openHelper.writableDatabase.execSQL(
+            "UPDATE entries SET deletedAt = 1 WHERE id = ?",
+            arrayOf<Any>(stale),
+        )
+
+        repository.purgeExpiredDeletions(olderThan = System.currentTimeMillis() - 1_000)
+
+        assertThat(repository.getDetail(stale)).isNull()
+        assertThat(repository.getDetail(fresh)).isNotNull()
+    }
+
+    @Test
+    fun `random entry never returns a soft deleted one and always returns something`() = runTest {
+        val ids = (1..12).map { createAndSave(20261000 + it, "第 $it 篇") }
+        val removed = ids.first()
+        repository.deleteEntry(removed)
+
+        // 抽几次：不该出现已删的那篇，也不该出现空（offset 越界要能回绕）。
+        // 次数刻意不多 —— Robolectric 的 Legacy SQLite shadow 连接池很浅，
+        // 连开几十个连接会把它搞坏，反而让后面的测试连锁失败。
+        val picked = (1..8).map { repository.randomEntry() }
+        assertThat(picked).doesNotContain(null)
+        val pickedIds = picked.map { it!!.id }
+        assertThat(pickedIds).doesNotContain(removed)
+        assertThat(pickedIds.toSet().minus(ids.toSet())).isEmpty()
     }
 }

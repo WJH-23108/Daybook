@@ -20,7 +20,7 @@ group = "com.daybook.journal"
 version = providers.environmentVariable("RELEASE_VERSION").orNull
     ?.removePrefix("v")
     ?.takeIf { it.isNotBlank() }
-    ?: "0.17.0"
+    ?: "0.18.8"
 
 android {
     namespace = "com.daybook.journal.core"

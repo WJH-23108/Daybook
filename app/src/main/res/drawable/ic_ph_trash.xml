@@ -1,38 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from Phosphor Icons — https://phosphoricons.com -->
+<!--
+  Google Material Symbols Outlined — https://fonts.google.com/icons
+  符号名：delete
+  许可：Apache License 2.0
+
+  由 tools/convert-icons.py 从官方 SVG 转换而来。
+  尺寸保持 24dp，与替换前的图标一致，布局与各处 Modifier.size() 无需改动。
+
+  关于那个 group：官方 SVG 的 viewBox 是 "0 -960 960 960"，即 Y 轴起点在 -960，
+  路径坐标因此是负的（实测 -880 ~ 920）。Android VectorDrawable 的视口从 0 开始，
+  直接照搬会让图标整体跑到画布上方、一半被裁掉。
+  所以外面套一层 group 整体下移 960，把坐标系对齐回 0~960。
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="256"
-    android:viewportHeight="256">
-    <path android:pathData="M216,60 L40,60"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF000000"
-        android:strokeWidth="24"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path android:pathData="M104,104 L104,168"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF000000"
-        android:strokeWidth="24"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path android:pathData="M152,104 L152,168"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF000000"
-        android:strokeWidth="24"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path android:pathData="M200,60V208a8,8,0,0,1-8,8H64a8,8,0,0,1-8-8V60"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF000000"
-        android:strokeWidth="24"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path android:pathData="M168,60V36a16,16,0,0,0-16-16H104A16,16,0,0,0,88,36V60"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF000000"
-        android:strokeWidth="24"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:pathData="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"
+            android:fillColor="#FF000000" />
+    </group>
 </vector>

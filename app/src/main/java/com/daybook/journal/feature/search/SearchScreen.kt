@@ -1,7 +1,6 @@
 package com.daybook.journal.feature.search
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -187,13 +186,18 @@ private fun SearchResultRow(entry: JournalEntry, keyword: String, onClick: () ->
  *
  * 用 AnnotatedString 逐段拼，而不是 `String.replace` 加标记 ——
  * 后者会把插进去的标记再当成正文重新匹配一遍，而且没法控制哪些片段算命中。
+ *
+ * 深浅色**必须读主题，不能读系统设置**：用户在 App 内手动选了「深色」而系统还是浅色时，
+ * `isSystemInDarkTheme()` 返回 false，于是浅色那套亮黄底配上了浅字，命中词几乎看不见。
+ * 判据用「背景色亮不亮」，这样动态取色下也成立。
  */
 @Composable
 private fun highlighted(text: String, keyword: String): AnnotatedString {
     val needle = keyword.trim()
     if (needle.isEmpty()) return AnnotatedString(text)
 
-    val dark = isSystemInDarkTheme()
+    // 背景亮度：Material 的 surface 在深色主题下一定更暗，用它判断比读系统设置可靠
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val background = if (dark) SearchHighlightNight else SearchHighlightDay
     // 黄底上必须走深字；深色模式那块暗黄底则反过来用浅字，两边对比度都够
     val foreground = if (dark) Color(0xFFF5F1E8) else Color(0xFF1E1B17)

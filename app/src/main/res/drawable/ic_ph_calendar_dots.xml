@@ -1,36 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from Phosphor Icons — https://phosphoricons.com -->
+<!--
+  Google Material Symbols Outlined — https://fonts.google.com/icons
+  符号名：calendar_month
+  许可：Apache License 2.0
+
+  由 tools/convert-icons.py 从官方 SVG 转换而来。
+  尺寸保持 24dp，与替换前的图标一致，布局与各处 Modifier.size() 无需改动。
+
+  关于那个 group：官方 SVG 的 viewBox 是 "0 -960 960 960"，即 Y 轴起点在 -960，
+  路径坐标因此是负的（实测 -880 ~ 920）。Android VectorDrawable 的视口从 0 开始，
+  直接照搬会让图标整体跑到画布上方、一半被裁掉。
+  所以外面套一层 group 整体下移 960，把坐标系对齐回 0~960。
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="256"
-    android:viewportHeight="256">
-    <path android:pathData="M176,24 L176,52"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF000000"
-        android:strokeWidth="24"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path android:pathData="M80,24 L80,52"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF000000"
-        android:strokeWidth="24"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path android:pathData="M40,88 L216,88"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF000000"
-        android:strokeWidth="24"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path android:pathData="M112,128 A16,16 0 1,0 144,128 A16,16 0 1,0 112,128 Z"
-        android:fillColor="#FF000000" />
-    <path android:pathData="M160,128 A16,16 0 1,0 192,128 A16,16 0 1,0 160,128 Z"
-        android:fillColor="#FF000000" />
-    <path android:pathData="M64,176 A16,16 0 1,0 96,176 A16,16 0 1,0 64,176 Z"
-        android:fillColor="#FF000000" />
-    <path android:pathData="M112,176 A16,16 0 1,0 144,176 A16,16 0 1,0 112,176 Z"
-        android:fillColor="#FF000000" />
-    <path android:pathData="M160,176 A16,16 0 1,0 192,176 A16,16 0 1,0 160,176 Z"
-        android:fillColor="#FF000000" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:pathData="M200-80q-33 0-56.5-23.5T120-160v-560q0-33 23.5-56.5T200-800h40v-80h80v80h320v-80h80v80h40q33 0 56.5 23.5T840-720v560q0 33-23.5 56.5T760-80H200Zm0-80h560v-400H200v400Zm0-480h560v-80H200v80Zm0 0v-80 80Zm280 240q-17 0-28.5-11.5T440-440q0-17 11.5-28.5T480-480q17 0 28.5 11.5T520-440q0 17-11.5 28.5T480-400Zm-160 0q-17 0-28.5-11.5T280-440q0-17 11.5-28.5T320-480q17 0 28.5 11.5T360-440q0 17-11.5 28.5T320-400Zm320 0q-17 0-28.5-11.5T600-440q0-17 11.5-28.5T640-480q17 0 28.5 11.5T680-440q0 17-11.5 28.5T640-400ZM480-240q-17 0-28.5-11.5T440-280q0-17 11.5-28.5T480-320q17 0 28.5 11.5T520-280q0 17-11.5 28.5T480-240Zm-160 0q-17 0-28.5-11.5T280-280q0-17 11.5-28.5T320-320q17 0 28.5 11.5T360-280q0 17-11.5 28.5T320-240Zm320 0q-17 0-28.5-11.5T600-280q0-17 11.5-28.5T640-320q17 0 28.5 11.5T680-280q0 17-11.5 28.5T640-240Z"
+            android:fillColor="#FF000000" />
+    </group>
 </vector>

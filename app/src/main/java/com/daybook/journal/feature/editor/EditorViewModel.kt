@@ -11,7 +11,7 @@ import com.daybook.journal.core.ui.VoiceHost
 import com.daybook.journal.core.ui.appendEmojiToBlock
 import com.daybook.journal.core.util.DayKeys
 import com.daybook.journal.data.media.ImageStore
-import com.daybook.journal.data.media.VoiceRecognizer
+import com.daybook.journal.data.media.VoiceInputController
 import com.daybook.journal.data.repository.RecentlyDeletedHolder
 import com.daybook.journal.data.settings.SettingsRepository
 import com.daybook.journal.domain.model.EntryBlock
@@ -98,7 +98,7 @@ class EditorViewModel @Inject constructor(
     private val imageStore: ImageStore,
     private val recentlyDeleted: RecentlyDeletedHolder,
     private val settingsRepository: SettingsRepository,
-    private val voiceRecognizer: VoiceRecognizer,
+    private val voiceInput: VoiceInputController,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel(), VoiceHost {
 
@@ -304,19 +304,22 @@ class EditorViewModel @Inject constructor(
 
     override fun startVoiceInput(
         onReady: () -> Unit,
+        onLevel: (Float) -> Unit,
         onPartial: (String) -> Unit,
+        onTranscript: (String) -> Unit,
         onDone: (String) -> Unit,
         onError: (String) -> Unit,
     ) {
         viewModelScope.launch {
             try {
-                voiceRecognizer.prepare()?.let { reason ->
-                    // 原样透传：界面靠 ERROR_MODEL_MISSING 这个值决定「去下载」还是「报错」
-                    onError(reason)
-                    return@launch
-                }
-                voiceRecognizer.start(onPartial = onPartial, onFinal = onDone, onError = onError)
-                onReady()
+                voiceInput.start(
+                    onReady = onReady,
+                    onLevel = onLevel,
+                    onPartial = onPartial,
+                    onTranscript = onTranscript,
+                    onDone = onDone,
+                    onError = onError,
+                )
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 onError("语音出错：${t.javaClass.simpleName}: ${t.message ?: ""}")
@@ -325,7 +328,11 @@ class EditorViewModel @Inject constructor(
     }
 
     override fun stopVoiceInput() {
-        voiceRecognizer.stop()
+        voiceInput.stop()
+    }
+
+    override fun cancelVoiceInput() {
+        voiceInput.cancel()
     }
 
     override fun downloadVoiceModel(
@@ -333,7 +340,7 @@ class EditorViewModel @Inject constructor(
         onDone: (String?) -> Unit,
     ) {
         viewModelScope.launch {
-            onDone(voiceRecognizer.downloadModel(onProgress))
+            onDone(voiceInput.downloadModel(onProgress))
         }
     }
 

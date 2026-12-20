@@ -63,7 +63,7 @@ class RecentlyDeletedHolder @Inject constructor(
              */
             if (_pending.value?.entryIds != entryIds) return@launch
 
-            entryIds.forEach { runCatching { repository.purgeEntry(it) } }
+            runCatching { repository.purgeEntries(entryIds) }
             _pending.value = null
         }
     }
@@ -87,7 +87,7 @@ class RecentlyDeletedHolder @Inject constructor(
         expiryJob = null
 
         scope.launch {
-            entryIds.forEach { runCatching { repository.restoreEntry(it) } }
+            runCatching { repository.restoreEntries(entryIds) }
         }
 
         _pending.value = null

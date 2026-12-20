@@ -3,6 +3,8 @@ package com.daybook.journal.feature.editor
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,13 +40,21 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalTextToolbar
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -121,6 +132,8 @@ private fun TextBlockEditor(
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val clipboard = LocalClipboardManager.current
+    val textToolbar = LocalTextToolbar.current
 
     /*
      * 焦点落进这一段时，通知外面「把这一段滚到视野正中间」。
@@ -142,6 +155,18 @@ private fun TextBlockEditor(
     var field by remember {
         mutableStateOf(TextFieldValue(text = text, selection = TextRange(text.length)))
     }
+
+    /** 焦点状态：再次点击弹菜单只用「点之前是否已聚焦」这一个判断。 */
+    var focused by remember { mutableStateOf(false) }
+
+    /** 文本排版结果：把光标位置换算成屏幕坐标，菜单才能贴在光标旁边。 */
+    var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+
+    /** 文本框内容区在窗口里的坐标：配合上一项做 local → root 换算。 */
+    var fieldCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    /** 每次「轻点」+1，驱动下面重新计算位置并弹菜单。 */
+    var menuRequest by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(text) {
         if (field.text != text) {
@@ -165,6 +190,79 @@ private fun TextBlockEditor(
         }
     }
 
+    /**
+     * 在光标/选区位置弹系统文本菜单（复制 / 剪切 / 粘贴 / 全选）。
+     *
+     * 和长按选词、点光标手柄用的是同一个 [LocalTextToolbar]，所以外观与系统完全一致；
+     * 哪些项该出现由传进去的回调决定 —— 传 `null` 那项就不显示：
+     *   · 没有选区 → 不给「复制 / 剪切」；没有文字 → 不给「全选」；
+     *   · 剪贴板空着 → 不给「粘贴」。
+     *
+     * 坐标要换算到 root：TextToolbar 内部按整个窗口定位，直接给文本局部坐标菜单会跑偏。
+     */
+    fun showSelectionMenu() {
+        val layout = textLayout ?: return
+        val coordinates = fieldCoordinates ?: return
+        val value = field
+        val content = value.text
+        val selection = value.selection
+        val hasSelection = !selection.collapsed
+        val selected = if (hasSelection) content.substring(selection.min, selection.max) else ""
+        val clip = clipboard.getText()?.text.orEmpty()
+        // 四项全不可用（空文本 + 空剪贴板）就不弹，免得出来一个空菜单
+        if (!hasSelection && clip.isEmpty() && content.isEmpty()) return
+
+        val anchor = (if (hasSelection) selection.max else selection.min).coerceIn(0, content.length)
+        val cursorRect = layout.getCursorRect(anchor)
+        val topLeft = coordinates.localToRoot(cursorRect.topLeft)
+        val bottomRight = coordinates.localToRoot(cursorRect.bottomRight)
+
+        textToolbar.showMenu(
+            rect = Rect(topLeft, bottomRight),
+            onCopyRequested = if (hasSelection) {
+                { clipboard.setText(AnnotatedString(selected)) }
+            } else {
+                null
+            },
+            onPasteRequested = if (clip.isNotEmpty()) {
+                {
+                    val current = field
+                    val sel = current.selection
+                    val merged = current.text.replaceRange(sel.min, sel.max, clip)
+                    field = current.copy(text = merged, selection = TextRange(sel.min + clip.length))
+                    onTextChange(merged)
+                }
+            } else {
+                null
+            },
+            onCutRequested = if (hasSelection) {
+                {
+                    clipboard.setText(AnnotatedString(selected))
+                    val current = field
+                    val sel = current.selection
+                    val merged = current.text.removeRange(sel.min, sel.max)
+                    field = current.copy(text = merged, selection = TextRange(sel.min))
+                    onTextChange(merged)
+                }
+            } else {
+                null
+            },
+            onSelectAllRequested = if (content.isNotEmpty()) {
+                {
+                    field = field.copy(selection = TextRange(0, content.length))
+                    // 全选之后菜单要「升级」成带复制/剪切的版本
+                    menuRequest++
+                }
+            } else {
+                null
+            },
+        )
+    }
+
+    LaunchedEffect(menuRequest) {
+        if (menuRequest > 0) showSelectionMenu()
+    }
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         BasicTextField(
             value = field,
@@ -179,31 +277,94 @@ private fun TextBlockEditor(
                  */
                 val textChanged = new.text != field.text
                 field = new
-                if (textChanged) onTextChange(new.text)
+                if (textChanged) {
+                    onTextChange(new.text)
+                    // 一开始打字就把「再次点击」弹出的菜单收掉，免得挡着字
+                    textToolbar.hide()
+                }
             },
             modifier = Modifier
                 .focusRequester(focusRequester)
                 .onFocusChanged { focusState ->
+                    focused = focusState.isFocused
                     if (focusState.isFocused) {
                         // 点到输入框本身时也确认一下键盘在（对付「焦点还在但键盘没了」）
                         keyboard?.show()
                         // 通知外层：把这一段滚到视野中央
                         onFocused()
+                    } else {
+                        textToolbar.hide()
+                    }
+                }
+                /*
+                 * 再次点击已聚焦的文本框 → 弹出选择菜单。
+                 *
+                 * 为什么放在 Initial 阶段且从不消费事件：光标定位仍由 BasicTextField
+                 * 自己的手势处理，这里只「旁听」一次轻点，绝不能抢。判断三件事：
+                 *   · 按下前就已有焦点（第一次点击是聚焦，不弹菜单，否则一进页面就弹）；
+                 *   · 抬起时移动没超过 touchSlop（拖动是在选文字，不是轻点）；
+                 *   · 按住时间没到长按时长（长按由 BasicTextField 自己弹选词菜单，别弹两次）。
+                 *
+                 * 判定成立时只是把 menuRequest +1，真正的弹菜单在 LaunchedEffect 里 ——
+                 * 那一拍 BasicTextField 已经把光标挪到点击处，菜单才贴在**新**光标位置。
+                 */
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        val wasFocused = focused
+                        val downPosition = down.position
+                        val downTime = down.uptimeMillis
+                        var isTap = true
+                        var upTime = downTime
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null) {
+                                isTap = false
+                                break
+                            }
+                            if (!change.pressed) {
+                                upTime = change.uptimeMillis
+                                break
+                            }
+                            if ((change.position - downPosition).getDistance() >
+                                viewConfiguration.touchSlop
+                            ) {
+                                isTap = false
+                                break
+                            }
+                        }
+                        if (isTap && wasFocused &&
+                            upTime - downTime < viewConfiguration.longPressTimeoutMillis
+                        ) {
+                            menuRequest++
+                        }
                     }
                 }
                 .weight(1f)
                 .padding(vertical = 6.dp),
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            onTextLayout = { textLayout = it },
             decorationBox = { innerTextField ->
-                if (field.text.isEmpty()) {
-                    Text(
-                        text = "写点什么…",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    )
+                /*
+                 * 这里再包一层 Box 只为拿到内容区坐标：菜单要贴在光标上，
+                 * 而 TextLayoutResult 给的是相对文本原点的坐标，必须知道文本原点
+                 * 在窗口里的位置才能换算。Box 的左上角就是文本原点。
+                 */
+                Box(modifier = Modifier.onGloballyPositioned { fieldCoordinates = it }) {
+                    if (field.text.isEmpty()) {
+                        Text(
+                            text = "写点什么…",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        )
+                    }
+                    innerTextField()
                 }
-                innerTextField()
             },
         )
     }

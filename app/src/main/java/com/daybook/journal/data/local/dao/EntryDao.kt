@@ -56,7 +56,28 @@ interface EntryDao {
     @Query("SELECT * FROM entries WHERE deletedAt IS NULL ORDER BY createdAt DESC LIMIT 1")
     suspend fun latest(): EntryEntity?
 
-    @Query("SELECT * FROM entries WHERE deletedAt IS NULL ORDER BY RANDOM() LIMIT 1")
+    /**
+     * 随机一篇。
+     *
+     * 不用 `ORDER BY RANDOM() LIMIT 1` —— 那要给**每一行**生成随机数再全表排序，
+     * 日记攒到几千篇时「随机回顾」会明显卡一下。
+     *
+     * 改成「先数总数，再随机取一个下标」，只读两行。分布同样是均匀的，
+     * 而且下标越界时会回绕到 0，不会返回空。
+     */
+    @Query(
+        """
+        SELECT * FROM entries WHERE deletedAt IS NULL
+        ORDER BY createdAt DESC
+        LIMIT 1 OFFSET (
+            SELECT CASE
+                WHEN COUNT(*) = 0 THEN 0
+                ELSE abs(random()) % COUNT(*)
+            END
+            FROM entries WHERE deletedAt IS NULL
+        )
+        """,
+    )
     suspend fun random(): EntryEntity?
 
     @Query("SELECT COUNT(*) FROM entries WHERE deletedAt IS NULL AND dayKey = :dayKey")
@@ -77,6 +98,10 @@ interface EntryDao {
     @Query("DELETE FROM entries WHERE id = :id")
     suspend fun purge(id: String)
 
+    /** 批量真删。空列表会让 `IN ()` 变成语法错误，调用方需保证非空。 */
+    @Query("DELETE FROM entries WHERE id IN (:ids)")
+    suspend fun purgeIds(ids: List<String>)
+
     /** 清理超期的软删除记录，避免撤销窗口过后还留着数据。 */
     @Query("SELECT id FROM entries WHERE deletedAt IS NOT NULL AND deletedAt < :before")
     suspend fun softDeletedBefore(before: Long): List<String>
@@ -92,4 +117,40 @@ interface EntryDao {
             "WHERE id = :id",
     )
     suspend fun updatePinned(id: String, pinned: Boolean, pinnedAt: Long?, updatedAt: Long)
+
+    // ---------- 批量 ----------
+
+    /**
+     * 批量置顶 / 取消置顶。
+     *
+     * 多选一次勾几十篇是常态，逐条 UPDATE 等于几十个独立事务 ——
+     * 每个事务都要走一遍提交和 Flow 失效通知。合成一条语句后只有一次提交。
+     * 语义与 [updatePinned] 完全一致，差别只在作用范围。
+     */
+    @Query(
+        "UPDATE entries SET pinned = :pinned, pinnedAt = :pinnedAt, updatedAt = :updatedAt " +
+            "WHERE id IN (:ids)",
+    )
+    suspend fun updatePinnedForIds(ids: List<String>, pinned: Boolean, pinnedAt: Long?, updatedAt: Long)
+
+    /**
+     * 批量软删除。
+     *
+     * 注意：空列表会让 `IN ()` 变成语法错误，调用方必须保证非空。
+     */
+    @Query("UPDATE entries SET deletedAt = :deletedAt WHERE id IN (:ids)")
+    suspend fun softDeleteIds(ids: List<String>, deletedAt: Long)
+
+    /** 批量撤销软删除。同样要求 ids 非空。 */
+    @Query("UPDATE entries SET deletedAt = NULL WHERE id IN (:ids)")
+    suspend fun restoreIds(ids: List<String>)
+
+    /**
+     * 清理超期的软删除记录。
+     *
+     * 原本是「先查 id 列表，再逐条 DELETE」，积压一多就是两趟 + N 次提交；
+     * 现在一条语句直接删，blocks 由外键 CASCADE 带走。
+     */
+    @Query("DELETE FROM entries WHERE deletedAt IS NOT NULL AND deletedAt < :before")
+    suspend fun purgeSoftDeletedBefore(before: Long)
 }

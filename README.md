@@ -3,7 +3,7 @@
 一个**离线优先**的安卓日记 App：简约、优雅、不联网、不打扰。
 
 Material 3 · Jetpack Compose · Room · Glance AppWidget · Quick Settings Tile
-版本 `0.17.0`（`versionCode` 59）· 包名 `com.daybook.journal` · Kotlin 2.0.21 · AGP 8.6.1 · `compileSdk 35` / `targetSdk 34` / `minSdk 26`
+版本 `0.18.8`（`versionCode` 68）· 包名 `com.daybook.journal` · Kotlin 2.0.21 · AGP 8.6.1 · `compileSdk 35` / `targetSdk 35` / `minSdk 26`
 
 ---
 
@@ -14,7 +14,9 @@ Material 3 · Jetpack Compose · Room · Glance AppWidget · Quick Settings Tile
 - **找**：全文搜索，日历视图按天打点，还有「随机回顾」把旧日记翻出来。
 - **看**：时间线卡片流，显示心情 Emoji、日期时间、摘要与缩略图；点卡片直接从卡片缩放成全屏编辑页。
 - **伸手就够**：桌面组件显示最新一篇，磁贴一点直达新建；时间线长按卡片进入多选，可批量置顶 / 分享 / 删除。
-- **自己的事自己知道**：日记只存在本机，无广告、无埋点。唯一的联网动作是第一次下载语音模型，下完之后断网也能用。
+- **说**：语音输入可选「系统语音」（手机自带，零下载、边说边出字）或离线 Whisper（快速 / 均衡 / 精准三档，约 57 / 181 / 547MB 的量化模型），说完自动擦掉语气词和重复词。
+- **带走**：一键导出 ZIP（JSON + Markdown + 原图），也支持把备份导回来。
+- **自己的事自己知道**：日记只存在本机，无广告、无埋点。联网只发生在下载离线模型时；离线识别全程在本机。系统语音由手机厂商的识别服务处理，是否离线取决于厂商引擎。
 
 ## 2. 快速开始
 
@@ -43,8 +45,8 @@ Material 3 · Jetpack Compose · Room · Glance AppWidget · Quick Settings Tile
 
 | 目录 | 内容 | 用途 |
 |---|---|---|
-| `release\` | `daybook-v0.17.0-release.apk`（约 5.2 MB） | **日常安装用这个** |
-| `dist\` | `daybook-v0.17.0-debug.apk`（约 23 MB，不进版本库） | 开发调试用 |
+| `release\` | `daybook-v0.18.8-release.apk`（5.2 MB） | **日常安装用这个** |
+| `dist\` | `daybook-v0.18.8-debug.apk`（22.4 MB） | 开发调试用 |
 
 **为什么日常该装 release**：debug 包没有 R8 优化，也没有 AOT 编译，冷启动时「首次执行」
 的开销全都要现场解释/JIT，表现就是打开 App 那一下明显掉帧。实测同一份代码、
@@ -62,22 +64,25 @@ debug 包用的是 Android 默认 debug 证书 —— **两者签名不同，不
 ├── DaybookApplication.kt       Application：启动组件刷新订阅
 ├── MainActivity.kt             唯一 Activity：主题注入 + 深链翻译
 ├── core/
-│   ├── ui/                     通用组件：卡片 / 心情 / Emoji / 标签 / 空态
-│   └── util/                   DayKeys（本地日期键）、LocalImages（图片目录）
+│   ├── designsystem/           设计 token：颜色 / 字阶 / 圆角 / 动效
+│   ├── ui/                     通用组件：卡片 / 心情 / Emoji / 语音输入 / 图片查看 / 空态
+│   └── util/                   DayKeys、LocalImages、VoiceTextCleaner、CrashLog、Sharing
 ├── domain/
+│   ├── model/                  纯 Kotlin 模型：JournalEntry / EntryBlock / Mood …
 │   └── repository/             JournalRepository 接口（二期换云同步实现即可）
 ├── data/
 │   ├── local/                  Room：entity / dao / mapper / Database
-│   ├── repository/             RoomJournalRepository
-│   ├── media/                  ImageStore：压缩、EXIF、落盘
-│   ├── settings/               DataStore：主题 / 动态取色 / 字号
-│   └── export/                 JournalExporter：JSON + Markdown + ZIP
+│   ├── repository/             RoomJournalRepository、RecentlyDeletedHolder
+│   ├── media/                  ImageStore（压缩、EXIF、落盘）、VoiceRecognizer、VoiceModelDownloader、SystemVoiceRecognizer
+│   ├── settings/               DataStore：主题 / 动态取色 / 字号 / 语音引擎与档位
+│   └── export/                 JournalExporter / JournalImporter：JSON + Markdown + ZIP
 ├── di/                         Hilt 模块
 ├── feature/
 │   ├── home/                   DaybookApp：导航图 + 底部导航 + FAB
 │   ├── timeline/  editor/      时间线与编辑器
 │   ├── calendar/  search/      日历与搜索
 │   ├── settings/  review/      设置与随机回顾
+│   └── changelog/              更新日志（读 assets 里的 CHANGELOG.md）
 ├── tile/                       Quick Settings 磁贴
 └── widget/                     Glance 桌面组件
 
@@ -92,7 +97,13 @@ Gradle 模块和 Java 包是两个维度，不必对齐。
 
 ## 4. 数据与 schema
 
-四张表，schema v2。0.2.0 移除了标签功能，`tags` 与 `entry_tags` 两张表已随迁移删除（导出文件在 `app/schemas/`）：
+四张表，schema **v4**（导出文件在 `app/schemas/`）。迁移历史：
+
+| 版本 | 改了什么 |
+|---|---|
+| v1 → v2 | 0.2.0 移除标签功能，`tags` 与 `entry_tags` 两张表随迁移删除（破坏性，用户确认过） |
+| v2 → v3 | 给时间线排序补 `index_entries_pinned_createdAt` 复合索引 |
+| v3 → v4 | 加 `pinnedAt` 字段并换索引，让「最后置顶的排最前」成立 |
 
 | 表 | 作用 | 关键点 |
 |---|---|---|
@@ -133,7 +144,7 @@ Gradle 模块和 Java 包是两个维度，不必对齐。
 | 权限 | 用途 |
 |---|---|
 | `RECORD_AUDIO` | 录音。系统没有比这更细的「只允许录音」授权 |
-| `INTERNET` | **只用于第一次下载语音模型**（约 228MB）。下完之后识别全程在本机跑，断网可用 |
+| `INTERNET` | **只用于下载离线语音模型**（快速约 57MB / 均衡约 181MB / 精准约 547MB，可选；默认的系统语音不需要下载）。离线识别全程在本机跑，断网可用 |
 
 其余功能一律不申请权限：
 
@@ -144,7 +155,7 @@ Gradle 模块和 Java 包是两个维度，不必对齐。
 | 粘贴图片 | Clipboard 读取 ClipData | — |
 | 导出 ZIP | SAF `CreateDocument` | `WRITE_EXTERNAL_STORAGE` |
 
-日记内容不会被上传：整个 App 里除了拉模型文件那一次，没有任何网络请求，识别过程也不联网。
+日记内容不会被上传：整个 App 除了拉离线模型文件和系统语音识别服务本身，没有任何网络请求。离线识别全程在本机、不联网；系统语音由手机厂商的识别服务处理请求，是否离线取决于厂商。
 
 ## 7. 测试
 
@@ -168,9 +179,10 @@ Gradle 模块和 Java 包是两个维度，不必对齐。
 
 - **云同步**没做（只预留了字段）
 - **应用锁 / 数据库加密**没做（Repository 边界已留好接入点）
-- **导入**没做（只有导出）
 - 正文只支持「段落 / 图片」两种块（`type` 字段留了扩展位）
-- 时间线不做分页，一次最多取 500 篇
+- **时间线没有分页**：`observeTimelineCards()` 一次拉全量日记与全部缩略图，日记攒到几千篇后首帧会明显变慢（见 `OPTIMIZATION.md`）
+- **搜索是 `LIKE '%q%'` 全表扫描**，且刻意不做节流，日记多了之后每次按键都会扫一遍全表（见 `OPTIMIZATION.md`）
+- 语音模型下载会核对**精确字节数**，但还没有做 SHA-256 哈希校验
 
 ## 10. 文档
 
@@ -179,13 +191,15 @@ Gradle 模块和 Java 包是两个维度，不必对齐。
 - `docs/03-组件与磁贴.md` —— 两种尺寸的布局、刷新策略、深链
 - `docs/04-验收清单.md` —— 对照验收标准的逐条核对
 - `CHANGELOG.md` —— 版本历史（App 内「设置 → 更新日志」读的就是它，构建时同步进 assets）
+- `OPTIMIZATION.md` —— 代码审查得出的优化清单与完成记录
+- `site/index.html` —— 单文件宣传站（零外部依赖，可直接打开）
 
 ## 11. 发布到 GitHub Packages
 
 `:core`（设计系统 + 领域模型）发布为 Maven 包，坐标：
 
 ```kotlin
-implementation("com.daybook.journal:core:0.17.0")
+implementation("com.daybook.journal:core:0.18.8")
 ```
 
 ### 自动发布（推荐）

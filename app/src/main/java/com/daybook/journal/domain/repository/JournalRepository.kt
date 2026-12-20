@@ -60,16 +60,33 @@ interface JournalRepository {
     suspend fun setPinned(entryId: String, pinned: Boolean)
 
     /**
+     * 批量置顶 / 取消置顶。
+     *
+     * 与 [setPinned] 语义一致，但走一条 SQL —— 多选几十篇时不必几十个事务。
+     * 空列表直接返回，不产生查询。
+     */
+    suspend fun setPinnedForEntries(entryIds: List<String>, pinned: Boolean)
+
+    /**
      * 删除。这是**软删除** —— 日记从所有查询里消失，但数据还在，
      * 撤销窗口内可以 [restoreEntry] 原样复原。
      */
     suspend fun deleteEntry(entryId: String)
 
+    /** 批量软删除。空列表直接返回。 */
+    suspend fun deleteEntries(entryIds: List<String>)
+
     /** 撤销软删除。 */
     suspend fun restoreEntry(entryId: String)
 
+    /** 批量撤销软删除。空列表直接返回。 */
+    suspend fun restoreEntries(entryIds: List<String>)
+
     /** 真删（撤销窗口过后调用）。 */
     suspend fun purgeEntry(entryId: String)
+
+    /** 批量真删。空列表直接返回。 */
+    suspend fun purgeEntries(entryIds: List<String>)
 
     /** 清理掉撤销窗口早已过期的软删除记录。 */
     suspend fun purgeExpiredDeletions(olderThan: Long)

@@ -64,8 +64,8 @@ class VoiceRecognizer @Inject constructor(
 
     private val traceFile: File get() = File(context.filesDir, TRACE_FILE)
 
-    /** 模型是否已经下好（不代表已加载进内存）。 */
-    fun isModelReady(): Boolean = downloader.isReady()
+    /** 指定档位的模型是否已经下完整（不代表已加载进内存）。 */
+    fun isModelReadyFor(tier: VoiceModelTier): Boolean = downloader.isReadyFor(tier)
 
     /** 下载模型。返回 `null` 表示成功，否则是失败原因。 */
     suspend fun downloadModel(onProgress: (Int) -> Unit): String? =
@@ -81,7 +81,9 @@ class VoiceRecognizer @Inject constructor(
         trace("prepare: 开始")
         return try {
             withContext(Dispatchers.IO) {
-                val currentTier = downloader.currentTier()
+                // 直接从设置里取当前档位，而不是读下载器里异步更新的缓存 ——
+                // 刚启动就点麦克风时缓存可能还是默认值，会去检查错的文件
+                val currentTier = downloader.resolveTier()
 
                 // 已经加载的就是当前档位 → 直接复用
                 if (model != null && loadedTier == currentTier) {
@@ -98,7 +100,7 @@ class VoiceRecognizer @Inject constructor(
                 }
 
                 trace("prepare: 检查模型文件 tier=$currentTier")
-                if (!downloader.isReady()) {
+                if (!downloader.isReadyFor(currentTier)) {
                     trace("prepare: 模型未下载")
                     return@withContext ERROR_MODEL_MISSING
                 }
@@ -107,7 +109,7 @@ class VoiceRecognizer @Inject constructor(
                 downloader.cleanupLegacy()
 
                 trace("prepare: 加载模型（会加载原生库）")
-                val loaded = Whisper.loadModel(context, downloader.modelFile().absolutePath)
+                val loaded = Whisper.loadModel(context, downloader.modelFile(currentTier).absolutePath)
                 trace("prepare: 加载完成 isValid=${loaded.isValid}")
                 model = loaded
                 loadedTier = currentTier
@@ -126,11 +128,13 @@ class VoiceRecognizer @Inject constructor(
      * 开始录音。
      *
      * [onPartial] 回调「已录秒数」—— Whisper 不是流式的，给不了中间文字。
+     * [onLevel] 回调当前音量（0..1），给界面画随声音起伏的频谱；在录音线程上回调。
      */
     fun start(
         onPartial: (String) -> Unit,
         onFinal: (String) -> Unit,
         onError: (String) -> Unit,
+        onLevel: (Float) -> Unit = {},
     ) {
         trace("start: 开始")
         try {
@@ -158,12 +162,35 @@ class VoiceRecognizer @Inject constructor(
             captureThread = Thread({
                 val buffer = ShortArray(READ_BUFFER_SIZE)
                 var reportedSecond = -1
+                var smoothedLevel = 0f
                 while (capturing) {
                     val read = recorder?.read(buffer, 0, buffer.size) ?: break
                     if (read <= 0) continue
                     synchronized(samples) {
                         for (i in 0 until read) samples.add(buffer[i])
                     }
+
+                    /*
+                     * 实时音量 → 0..1，给频谱动画用。
+                     *
+                     * 先用 RMS 衡量这一小段的响度，再开方放大弱音（人声的 RMS 通常
+                     * 只有满量程的百分之几，不开方几乎看不出起伏）；起音即跟、回落平滑，
+                     * 频谱才不会一说话就抖成锯齿。
+                     */
+                    var sum = 0.0
+                    for (i in 0 until read) {
+                        val v = buffer[i] / 32768.0
+                        sum += v * v
+                    }
+                    val rms = kotlin.math.sqrt(sum / read).toFloat()
+                    val raw = (kotlin.math.sqrt(rms) * 1.6f).coerceIn(0f, 1f)
+                    smoothedLevel = if (raw > smoothedLevel) {
+                        raw
+                    } else {
+                        smoothedLevel * 0.80f + raw * 0.20f
+                    }
+                    onLevel(smoothedLevel)
+
                     val seconds = synchronized(samples) { samples.size } / SAMPLE_RATE
                     if (seconds != reportedSecond) {
                         reportedSecond = seconds

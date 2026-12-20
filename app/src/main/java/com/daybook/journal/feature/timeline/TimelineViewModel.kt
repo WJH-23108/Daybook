@@ -6,7 +6,7 @@ import com.daybook.journal.data.repository.RecentlyDeletedHolder
 import com.daybook.journal.data.settings.SettingsRepository
 import com.daybook.journal.core.ui.VoiceHost
 import com.daybook.journal.core.util.DayKeys
-import com.daybook.journal.data.media.VoiceRecognizer
+import com.daybook.journal.data.media.VoiceInputController
 import com.daybook.journal.domain.model.EntryBlock
 import com.daybook.journal.domain.model.EntryDetail
 import com.daybook.journal.domain.model.JournalEntry
@@ -77,7 +77,7 @@ class TimelineViewModel @Inject constructor(
     private val repository: JournalRepository,
     private val recentlyDeleted: RecentlyDeletedHolder,
     private val settingsRepository: SettingsRepository,
-    private val voiceRecognizer: VoiceRecognizer,
+    private val voiceInput: VoiceInputController,
 ) : ViewModel(), VoiceHost {
 
     private val _selection = MutableStateFlow(SelectionState())
@@ -148,7 +148,8 @@ class TimelineViewModel @Inject constructor(
         val ids = uiState.value.selectedIds
         if (ids.isEmpty()) return
         viewModelScope.launch {
-            ids.forEach { repository.setPinned(it, pinned) }
+            // 一条 SQL 搞定整批，不再逐篇发事务
+            repository.setPinnedForEntries(ids.toList(), pinned)
             _selection.value = SelectionState()
         }
     }
@@ -171,26 +172,29 @@ class TimelineViewModel @Inject constructor(
     }
 
     /**
-     * 开始语音输入。
+     * 开始语音输入。具体走系统识别还是离线模型，由 [VoiceInputController] 按设置决定。
      *
-     * [onReady] 在模型加载完、真正开始听之后回调 —— 首次要解压 42MB 模型，会有一两秒空窗，
+     * [onReady] 在真正开始听之后回调 —— 离线模型首次加载有一两秒空窗，
      * UI 得能区分「准备中」和「正在听」。
      */
     override fun startVoiceInput(
         onReady: () -> Unit,
+        onLevel: (Float) -> Unit,
         onPartial: (String) -> Unit,
+        onTranscript: (String) -> Unit,
         onDone: (String) -> Unit,
         onError: (String) -> Unit,
     ) {
         viewModelScope.launch {
             try {
-                voiceRecognizer.prepare()?.let { reason ->
-                    // 原样透传：界面靠 ERROR_MODEL_MISSING 这个值决定「去下载」还是「报错」
-                    onError(reason)
-                    return@launch
-                }
-                voiceRecognizer.start(onPartial = onPartial, onFinal = onDone, onError = onError)
-                onReady()
+                voiceInput.start(
+                    onReady = onReady,
+                    onLevel = onLevel,
+                    onPartial = onPartial,
+                    onTranscript = onTranscript,
+                    onDone = onDone,
+                    onError = onError,
+                )
             } catch (t: Throwable) {
                 // CancellationException 是页面退出导致的，不是错误
                 if (t is CancellationException) throw t
@@ -201,7 +205,11 @@ class TimelineViewModel @Inject constructor(
 
     /** 停止录音；识别结果会走 [startVoiceInput] 里的 `onDone`。 */
     override fun stopVoiceInput() {
-        voiceRecognizer.stop()
+        voiceInput.stop()
+    }
+
+    override fun cancelVoiceInput() {
+        voiceInput.cancel()
     }
 
     override fun downloadVoiceModel(
@@ -209,7 +217,7 @@ class TimelineViewModel @Inject constructor(
         onDone: (String?) -> Unit,
     ) {
         viewModelScope.launch {
-            onDone(voiceRecognizer.downloadModel(onProgress))
+            onDone(voiceInput.downloadModel(onProgress))
         }
     }
 
@@ -281,8 +289,9 @@ class TimelineViewModel @Inject constructor(
 
         viewModelScope.launch {
             if (deletable.isNotEmpty()) {
-                deletable.forEach { repository.deleteEntry(it.id) }
-                recentlyDeleted.mark(deletable.map { it.id })
+                val ids = deletable.map { it.id }
+                repository.deleteEntries(ids)
+                recentlyDeleted.mark(ids)
             }
             if (blocked > 0) _blockedPinned.value += blocked
         }
