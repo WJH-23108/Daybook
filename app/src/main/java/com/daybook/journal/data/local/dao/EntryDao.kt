@@ -67,18 +67,18 @@ interface EntryDao {
      */
     @Query(
         """
-        SELECT * FROM entries WHERE deletedAt IS NULL
+        SELECT * FROM entries WHERE deletedAt IS NULL AND (:excludingId IS NULL OR id != :excludingId)
         ORDER BY createdAt DESC
         LIMIT 1 OFFSET (
             SELECT CASE
                 WHEN COUNT(*) = 0 THEN 0
                 ELSE abs(random()) % COUNT(*)
             END
-            FROM entries WHERE deletedAt IS NULL
+            FROM entries WHERE deletedAt IS NULL AND (:excludingId IS NULL OR id != :excludingId)
         )
         """,
     )
-    suspend fun random(): EntryEntity?
+    suspend fun random(excludingId: String?): EntryEntity?
 
     @Query("SELECT COUNT(*) FROM entries WHERE deletedAt IS NULL AND dayKey = :dayKey")
     suspend fun countOnDay(dayKey: Int): Int

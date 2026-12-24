@@ -15,6 +15,7 @@ import javax.inject.Inject
 data class ReviewUiState(
     val detail: EntryDetail? = null,
     val isLoading: Boolean = true,
+    val canShuffle: Boolean = false,
 )
 
 /** 随机回顾：抽一条历史日记，只读展示，可换一条或跳去编辑。 */
@@ -27,15 +28,27 @@ class ReviewViewModel @Inject constructor(
     val uiState: StateFlow<ReviewUiState> = _uiState.asStateFlow()
 
     init {
-        shuffle()
+        viewModelScope.launch {
+            repository.observeStats().collect { stats ->
+                _uiState.update { it.copy(canShuffle = stats.entryCount > 1) }
+            }
+        }
+        loadNext()
     }
 
     fun shuffle() {
+        if (!_uiState.value.canShuffle || _uiState.value.isLoading) return
+        loadNext()
+    }
+
+    private fun loadNext() {
+        _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            val entry = repository.randomEntry()
+            val previousId = _uiState.value.detail?.entry?.id
+            val entry = repository.randomEntry(excludingId = previousId)
+                ?: previousId?.let { repository.randomEntry() }
             val detail = entry?.let { repository.getDetail(it.id) }
-            _uiState.update { ReviewUiState(detail = detail, isLoading = false) }
+            _uiState.update { it.copy(detail = detail, isLoading = false) }
         }
     }
 }

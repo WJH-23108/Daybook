@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -349,13 +350,15 @@ fun EditorScreen(
         onResult = viewModel::appendText,
     )
 
+    BackHandler(enabled = !state.finished) { viewModel.onClose() }
+
     LaunchedEffect(state.finished) {
         if (state.finished) onBack()
     }
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message)
+        snackbarHostState.showSnackbar(context.getString(message))
         viewModel.consumeMessage()
     }
 
@@ -524,6 +527,8 @@ fun EditorScreen(
                                 requestFocusToken = focusRequest?.takeIf { it.blockId == block.id }?.token,
                                 onFocusHandled = { focusRequest = null },
                                 onTextChange = { viewModel.onTextChange(block.id, it) },
+                                cursorEdit = state.cursorEdit?.takeIf { it.blockId == block.id },
+                                onSelectionChange = { viewModel.onSelectionChange(block.id, it) },
                                 onTextFocused = {
                                     focusedBlockId = block.id
                                     centerOnBlock(block.id)
@@ -598,13 +603,17 @@ fun EditorScreen(
     }
 
     viewingImage?.let { image ->
-        ImageViewer(
-            image = image,
+        val images = remember(state.blocks, state.images) {
+            state.blocks.filterIsInstance<EntryBlock.Image>().mapNotNull { state.images[it.imageId] }
+        }
+        if (images.isNotEmpty()) ImageViewer(
+            images = images,
+            initialPage = images.indexOf(image).coerceAtLeast(0),
             onDismiss = { viewingImage = null },
-            onShare = {
+            onShare = { currentImage ->
                 val shared = Sharing.shareImages(
                     context = context,
-                    files = listOf(LocalImages.file(context, image.fileName)),
+                    files = listOf(LocalImages.file(context, currentImage.fileName)),
                     chooserTitle = context.getString(R.string.action_share),
                 )
                 if (!shared) {
@@ -627,7 +636,7 @@ fun EditorScreen(
                         showDeleteDialog = false
                         viewModel.deleteEntry()
                     },
-                ) { Text(stringResource(R.string.action_delete)) }
+                ) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {

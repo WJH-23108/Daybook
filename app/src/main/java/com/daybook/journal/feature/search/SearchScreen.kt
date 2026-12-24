@@ -13,11 +13,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +70,19 @@ fun SearchScreen(
      * 去抖只应该作用在查库那一步，不该作用在回显上。
      */
     var query by rememberSaveable { mutableStateOf(viewModel.query.value) }
+    var initialFocusHandled by rememberSaveable { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(Unit) {
+        if (!initialFocusHandled) {
+            initialFocusHandled = true
+            if (query.isEmpty()) {
+                focusRequester.requestFocus()
+                keyboard?.show()
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier,
@@ -82,7 +101,7 @@ fun SearchScreen(
                     query = newValue // 先本地回显，本帧立即生效
                     viewModel.onQueryChange(newValue)
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                 placeholder = { Text(stringResource(R.string.search_hint)) },
                 leadingIcon = {
                     Icon(
@@ -90,6 +109,16 @@ fun SearchScreen(
                         contentDescription = null,
                     )
                 },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = {
+                            query = ""
+                            viewModel.onQueryChange("")
+                        }) {
+                            Icon(painterResource(R.drawable.ic_ph_x), stringResource(R.string.search_clear))
+                        }
+                    }
+                } else null,
                 singleLine = true,
                 shape = MaterialTheme.shapes.small,
             )
@@ -101,6 +130,7 @@ fun SearchScreen(
             when {
                 !state.isSearching -> EmptyState(
                     title = stringResource(R.string.search_idle_title),
+                    icon = R.drawable.ic_ph_magnifying_glass,
                     subtitle = stringResource(R.string.search_idle_subtitle),
                     modifier = Modifier
                         .weight(1f)
@@ -109,6 +139,7 @@ fun SearchScreen(
 
                 state.results.isEmpty() -> EmptyState(
                     title = stringResource(R.string.search_empty_title),
+                    icon = R.drawable.ic_ph_magnifying_glass,
                     subtitle = stringResource(R.string.search_empty_subtitle),
                     modifier = Modifier
                         .weight(1f)
@@ -134,7 +165,11 @@ fun SearchScreen(
                         SearchResultRow(
                             entry = entry,
                             keyword = query,
-                            onClick = { onOpenEntry(entry.id) },
+                            onClick = {
+                                focusManager.clearFocus()
+                                keyboard?.hide()
+                                onOpenEntry(entry.id)
+                            },
                         )
                     }
                 }
@@ -162,10 +197,12 @@ private fun SearchResultRow(entry: JournalEntry, keyword: String, onClick: () ->
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = highlighted(entry.summary(maxLength = 60), keyword),
+                text = highlighted(remember(entry.plainText, keyword) {
+                    snippetAroundMatch(entry.plainText, keyword)
+                }, keyword),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
             )
@@ -204,11 +241,9 @@ private fun highlighted(text: String, keyword: String): AnnotatedString {
 
     return remember(text, needle, dark) {
         buildAnnotatedString {
-            val haystack = text.lowercase()
-            val needleLower = needle.lowercase()
             var cursor = 0
             while (cursor < text.length) {
-                val hit = haystack.indexOf(needleLower, cursor)
+                val hit = text.indexOf(needle, cursor, ignoreCase = true)
                 if (hit < 0) {
                     append(text.substring(cursor))
                     break

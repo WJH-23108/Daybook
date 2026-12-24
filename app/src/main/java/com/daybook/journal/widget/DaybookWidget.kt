@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -21,6 +22,10 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.color.ColorProvider
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -32,6 +37,8 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.daybook.journal.MainActivity
 import com.daybook.journal.R
+import com.daybook.journal.core.designsystem.LightColors
+import com.daybook.journal.core.designsystem.DarkColors
 import com.daybook.journal.core.util.DayKeys
 import com.daybook.journal.core.util.LocalImages
 import com.daybook.journal.domain.model.EntryBlock
@@ -76,7 +83,7 @@ class DaybookWidget : GlanceAppWidget() {
         val thumbnail = detail?.let { loadThumbnail(context, it) }
 
         provideContent {
-            // 用 Glance 的默认 M3 配色：组件跟随系统深浅色，不自造一套
+            // 新系统沿用壁纸配色，旧系统在渲染时按深浅模式选择暖纸色。
             GlanceTheme {
                 val size = LocalSize.current
                 val isWide = size.width >= WIDE_SIZE.width
@@ -107,26 +114,29 @@ private fun WidgetContent(
     isWide: Boolean,
 ) {
     val context = androidx.glance.LocalContext.current
-
+    val colors = widgetColors()
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .cornerRadius(20.dp)
-            .background(GlanceTheme.colors.surface)
+            .background(colors.surface)
             .padding(14.dp)
             .clickable(actionStartActivity(latestEntryIntent(context, entry))),
     ) {
         if (entry == null) {
             Text(
                 text = context.getString(R.string.widget_empty_title),
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp),
+                style = TextStyle(color = colors.onSurfaceVariant, fontSize = 13.sp),
                 modifier = GlanceModifier.defaultWeight(),
             )
-            WidgetButton(
-                label = context.getString(R.string.widget_empty_action),
-                intent = newEntryIntent(context),
-                emphasized = true,
-            )
+            Row(GlanceModifier.fillMaxWidth()) {
+                Spacer(GlanceModifier.defaultWeight())
+                WidgetButton(
+                    label = context.getString(R.string.widget_empty_action),
+                    intent = newEntryIntent(context),
+                    emphasized = true,
+                )
+            }
             return@Column
         }
 
@@ -134,22 +144,27 @@ private fun WidgetContent(
             entry.moodGlyph()?.let { glyph ->
                 Text(
                     text = "$glyph ",
-                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp),
+                    style = TextStyle(color = colors.onSurface, fontSize = 14.sp),
                 )
             }
             Text(
                 text = DayKeys.formatShort(entry.dayKey),
                 style = TextStyle(
-                    color = GlanceTheme.colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariant,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 ),
             )
         }
 
+        val photoOnly = entry.plainText.isBlank() && thumbnail != null
         Text(
-            text = entry.summary(if (isWide) 120 else 60),
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
+            text = if (photoOnly) context.getString(R.string.widget_image_only)
+            else entry.summary(if (isWide) 120 else 60),
+            style = TextStyle(
+                color = if (photoOnly) colors.onSurfaceVariant else colors.onSurface,
+                fontSize = 13.sp,
+            ),
             maxLines = if (isWide) 3 else 2,
             modifier = GlanceModifier
                 .padding(top = 6.dp)
@@ -157,24 +172,25 @@ private fun WidgetContent(
         )
 
         Row(
-            modifier = GlanceModifier.padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = GlanceModifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.Bottom,
         ) {
             if (thumbnail != null) {
                 Image(
                     provider = ImageProvider(thumbnail),
                     contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = GlanceModifier
-                        .size(if (isWide) 44.dp else 36.dp)
+                        .size(if (isWide) 36.dp else 30.dp)
                         .cornerRadius(8.dp),
                 )
             }
+            Spacer(GlanceModifier.defaultWeight())
             if (isWide) {
                 WidgetButton(
                     label = context.getString(R.string.widget_new_entry),
                     intent = newEntryIntent(context),
                     emphasized = true,
-                    modifier = GlanceModifier.padding(start = 8.dp),
                 )
                 WidgetButton(
                     label = context.getString(R.string.widget_review),
@@ -187,7 +203,6 @@ private fun WidgetContent(
                     label = "＋",
                     intent = newEntryIntent(context),
                     emphasized = true,
-                    modifier = GlanceModifier.padding(start = 8.dp),
                 )
             }
         }
@@ -205,13 +220,14 @@ private fun WidgetButton(
     emphasized: Boolean,
     modifier: GlanceModifier = GlanceModifier,
 ) {
+    val colors = widgetColors()
     Text(
         text = label,
         style = TextStyle(
             color = if (emphasized) {
-                GlanceTheme.colors.onPrimary
+                colors.onPrimary
             } else {
-                GlanceTheme.colors.onSecondaryContainer
+                colors.onSecondaryContainer
             },
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
@@ -220,13 +236,43 @@ private fun WidgetButton(
             .cornerRadius(10.dp)
             .background(
                 if (emphasized) {
-                    GlanceTheme.colors.primary
+                    colors.primary
                 } else {
-                    GlanceTheme.colors.secondaryContainer
+                    colors.secondaryContainer
                 },
             )
             .padding(horizontal = 10.dp, vertical = 5.dp)
             .clickable(actionStartActivity(intent)),
+    )
+}
+
+private val paperColors = WidgetColors(
+    surface = ColorProvider(day = LightColors.surface, night = DarkColors.surface),
+    onSurface = ColorProvider(day = LightColors.onSurface, night = DarkColors.onSurface),
+    onSurfaceVariant = ColorProvider(day = LightColors.onSurfaceVariant, night = DarkColors.onSurfaceVariant),
+    primary = ColorProvider(day = LightColors.primary, night = DarkColors.primary),
+    onPrimary = ColorProvider(day = LightColors.onPrimary, night = DarkColors.onPrimary),
+    secondaryContainer = ColorProvider(day = LightColors.secondaryContainer, night = DarkColors.secondaryContainer),
+    onSecondaryContainer = ColorProvider(day = LightColors.onSecondaryContainer, night = DarkColors.onSecondaryContainer),
+)
+
+private data class WidgetColors(
+    val surface: androidx.glance.unit.ColorProvider,
+    val onSurface: androidx.glance.unit.ColorProvider,
+    val onSurfaceVariant: androidx.glance.unit.ColorProvider,
+    val primary: androidx.glance.unit.ColorProvider,
+    val onPrimary: androidx.glance.unit.ColorProvider,
+    val secondaryContainer: androidx.glance.unit.ColorProvider,
+    val onSecondaryContainer: androidx.glance.unit.ColorProvider,
+)
+
+@Composable
+private fun widgetColors(): WidgetColors {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return paperColors
+    val colors = GlanceTheme.colors
+    return WidgetColors(
+        colors.surface, colors.onSurface, colors.onSurfaceVariant, colors.primary,
+        colors.onPrimary, colors.secondaryContainer, colors.onSecondaryContainer,
     )
 }
 

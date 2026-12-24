@@ -21,7 +21,7 @@
     <string name="action_deselect_all">取消全选</string>
 
     <string name="empty_timeline_title">还没有日记</string>
-    <string name="empty_timeline_subtitle">点右下角开始</string>
+    <string name="empty_timeline_subtitle">点下方按钮，写下或说出第一篇</string>
     <string name="empty_placeholder">敬请期待</string>
 
     <!-- 编辑器 -->
@@ -176,4 +176,22 @@
     <!-- 快捷设置磁贴 -->
     <string name="tile_label">写日记</string>
     <string name="tile_written_today">今天已写</string>
+    <string name="editor_block_hint">写点什么…</string>
+    <string name="editor_image_missing">图片已丢失</string>
+    <string name="editor_remove_image">删除图片</string>
+    <string name="editor_image_import_failed">图片导入失败</string>
+    <string name="editor_pinned_delete_blocked">已置顶，无法删除</string>
+    <string name="emoji_recent">最近使用</string>
+    <string name="emoji_common">常用</string>
+    <string name="settings_font_small">小</string>
+    <string name="settings_font_normal">标准</string>
+    <string name="settings_font_large">大</string>
+    <string name="settings_font_extra_large">特大</string>
+    <string name="search_clear">清空搜索</string>
+    <string name="calendar_write_today">写今天第一篇</string>
+    <string name="widget_image_only">图片记录</string>
+    <string name="viewer_page">%1$d / %2$d</string>
+    <plurals name="calendar_entry_count">
+        <item quantity="other">%d 篇</item>
+    </plurals>
 </resources>

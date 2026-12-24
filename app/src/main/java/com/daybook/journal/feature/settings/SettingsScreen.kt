@@ -23,6 +23,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalConfiguration
+import java.text.NumberFormat
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -123,13 +129,17 @@ fun SettingsScreen(
         }
     }
 
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            DaybookTopAppBar(title = { Text(stringResource(R.string.nav_settings)) })
+            DaybookTopAppBar(
+                title = { Text(stringResource(R.string.nav_settings)) },
+                scrollBehavior = scrollBehavior,
+            )
         },
     ) { innerPadding ->
         Column(
@@ -436,6 +446,8 @@ fun SettingsScreen(
  */
 @Composable
 private fun StatsCard(stats: EntryStats, modifier: Modifier = Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
+    val format = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -445,21 +457,21 @@ private fun StatsCard(stats: EntryStats, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StatItem(
-            value = stats.entryCount.toString(),
+            value = format.format(stats.entryCount),
             unit = stringResource(R.string.stats_unit_entry),
             label = stringResource(R.string.stats_entries),
             modifier = Modifier.weight(1f),
         )
         StatDivider()
         StatItem(
-            value = stats.totalChars.toString(),
+            value = format.format(stats.totalChars),
             unit = stringResource(R.string.stats_unit_char),
             label = stringResource(R.string.stats_chars),
             modifier = Modifier.weight(1f),
         )
         StatDivider()
         StatItem(
-            value = stats.activeDays.toString(),
+            value = format.format(stats.activeDays),
             unit = stringResource(R.string.stats_unit_day),
             label = stringResource(R.string.stats_days),
             modifier = Modifier.weight(1f),
@@ -568,6 +580,8 @@ private fun SwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -579,7 +593,7 @@ private fun SwitchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -646,11 +660,12 @@ private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.DARK -> R.string.settings_theme_dark
 }
 
+@Composable
 private fun fontScaleLabel(scale: Float): String = when {
-    scale < 1f -> "小"
-    scale == 1f -> "标准"
-    scale < 1.2f -> "大"
-    else -> "特大"
+    scale < 1f -> stringResource(R.string.settings_font_small)
+    scale == 1f -> stringResource(R.string.settings_font_normal)
+    scale < 1.2f -> stringResource(R.string.settings_font_large)
+    else -> stringResource(R.string.settings_font_extra_large)
 }
 
 private fun formatBytes(bytes: Long): String = when {

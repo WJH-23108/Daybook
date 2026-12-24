@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Color
  */
 
 // ---------- 浅色：暖纸底 ----------
-internal val LightColors = lightColorScheme(
+val LightColors = lightColorScheme(
     primary = Color(0xFF7A6A55),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFEFE3D0),
@@ -64,7 +64,7 @@ internal val LightColors = lightColorScheme(
  */
 val SearchHighlightDay = Color(0xFFFFF176)
 val SearchHighlightNight = Color(0xFF7A6A1F)
-internal val DarkColors = darkColorScheme(
+val DarkColors = darkColorScheme(
     primary = Color(0xFFDCC7A8),
     onPrimary = Color(0xFF3A2E1B),
     primaryContainer = Color(0xFF52442F),

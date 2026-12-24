@@ -1,6 +1,14 @@
 package com.daybook.journal.core.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -118,13 +126,13 @@ fun EntryCard(
                 scaleY = pressScale
             }
             /*
-             * 选中描边只在选中时挂上去。
+             * 把描边留到淡出结束，常态滚动不挂透明绘制层。
              *
              * 别小看这一条：`border` 即便是全透明也要建一层绘制，列表里每张卡片都挂一个，
              * 滚动时就是白白多出来的开销。（graphicsLayer 留着，因为按压动画要用它。）
              */
             .then(
-                if (selected) {
+                if (selectionMode && borderColor.alpha > 0.01f) {
                     Modifier.border(
                         width = 2.dp,
                         color = borderColor,
@@ -153,9 +161,14 @@ fun EntryCard(
             modifier = Modifier.padding(DaybookSpacing.cardPadding),
             verticalAlignment = Alignment.Top,
         ) {
-            if (selectionMode) {
-                SelectionIndicator(selected = selected)
-                Spacer(Modifier.width(12.dp))
+            AnimatedVisibility(
+                visible = selectionMode,
+                enter = expandHorizontally(tween(DaybookMotion.FAST_MS), expandFrom = Alignment.Start) +
+                    fadeIn(tween(DaybookMotion.FAST_MS)),
+                exit = shrinkHorizontally(tween(DaybookMotion.FAST_MS), shrinkTowards = Alignment.Start) +
+                    fadeOut(tween(DaybookMotion.FAST_MS)),
+            ) {
+                Box(Modifier.padding(end = 12.dp)) { SelectionIndicator(selected = selected) }
             }
 
             Column(
@@ -175,7 +188,7 @@ fun EntryCard(
                 }
 
                 if (card.hasImages) {
-                    ThumbnailRow(card.thumbNames)
+                    ThumbnailRow(card.thumbNames, card.extraImageCount)
                 }
             }
         }
@@ -203,7 +216,11 @@ private fun SelectionIndicator(selected: Boolean) {
             .background(background),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) {
+        AnimatedVisibility(
+            visible = selected,
+            enter = scaleIn(tween(DaybookMotion.FAST_MS), initialScale = 0.8f) + fadeIn(tween(DaybookMotion.FAST_MS)),
+            exit = scaleOut(tween(DaybookMotion.FAST_MS), targetScale = 0.8f) + fadeOut(tween(DaybookMotion.FAST_MS)),
+        ) {
             Icon(
                 painter = painterResource(R.drawable.ic_ph_check),
                 contentDescription = null,
@@ -244,35 +261,38 @@ private fun EntryCardHeader(entry: JournalEntry) {
 }
 
 @Composable
-private fun ThumbnailRow(names: List<String>, modifier: Modifier = Modifier) {
+private fun ThumbnailRow(names: List<String>, extraCount: Int, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        names.take(MAX_CARD_THUMBS).forEach { name ->
-            AsyncImage(
-                model = remember(name) {
-                    /*
-                     * 显式指定解码尺寸与缓存键。
-                     *
-                     * 尺寸钉死，缓存键也钉死 —— 否则 Coil 会拿文件路径、最后修改时间之类
-                     * 拼缓存键，滚动来回时命中率不稳，就得多解码几次。而解码正是滚动时
-                     * 「刚进入新卡片卡一下」的来源。
-                     */
-                    ImageRequest.Builder(context)
-                        .data(LocalImages.file(context, name))
-                        .size(THUMB_DECODE_PX)
-                        .memoryCacheKey(name)
-                        .diskCacheKey(name)
-                        .build()
-                },
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-            )
+        val thumbnails = names.take(MAX_CARD_THUMBS)
+        thumbnails.forEachIndexed { index, name ->
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp))) {
+                AsyncImage(
+                    model = remember(name) {
+                        // 固定解码尺寸和缓存键，卡片重新入屏时可直接复用缩略图。
+                        ImageRequest.Builder(context)
+                            .data(LocalImages.file(context, name))
+                            .size(THUMB_DECODE_PX)
+                            .memoryCacheKey(name)
+                            .diskCacheKey(name)
+                            .build()
+                    },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+                if (index == thumbnails.lastIndex && extraCount > 0) {
+                    Box(
+                        modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("+$extraCount", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
         }
     }
 }

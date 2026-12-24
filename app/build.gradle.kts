@@ -28,8 +28,8 @@ android {
         // 升级后需要真机确认：状态栏/导航栏不再自动避让，Compose 侧靠
         // `enableEdgeToEdge()` + `WindowInsets` 处理，不能再依赖系统自动留边。
         targetSdk = 35
-        versionCode = 68
-        versionName = "0.18.8"
+        versionCode = 69
+        versionName = "0.19.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }

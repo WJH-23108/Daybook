@@ -371,6 +371,33 @@ class RoomJournalRepositoryTest {
         assertThat(card.hasImages).isFalse()
     }
 
+    @Test
+    fun `timeline preserves the total image count beyond the thumbnail limit`() = runTest {
+        val dayKey = 20261014
+        val time = dayMillis(dayKey)
+        val images = (1..5).map { index ->
+            JournalImage("img-$index", "$index.jpg", "${index}_thumb.jpg", 100, 100, 200, time)
+        }
+        images.forEach { repository.addImage(it) }
+        createAndSave(dayKey, "", blocks = images.map { EntryBlock.Image(it.id, it.id) })
+
+        val card = repository.observeTimelineCards().first().single()
+        assertThat(card.thumbNames).containsExactly("1_thumb.jpg", "2_thumb.jpg", "3_thumb.jpg").inOrder()
+        assertThat(card.totalImageCount).isEqualTo(5)
+        assertThat(card.extraImageCount).isEqualTo(2)
+        assertThat(TimelineCard(card.entry, card.thumbNames).extraImageCount).isEqualTo(0)
+        assertThat(card.copy(totalImageCount = 1).extraImageCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `random entry can exclude the current review`() = runTest {
+        val current = createAndSave(20261014, "正在看")
+        assertThat(repository.randomEntry(excludingId = current)).isNull()
+
+        val other = createAndSave(20261015, "另一篇")
+        assertThat(repository.randomEntry(excludingId = current)?.id).isEqualTo(other)
+    }
+
     // ---------- 批量操作 ----------
 
     @Test

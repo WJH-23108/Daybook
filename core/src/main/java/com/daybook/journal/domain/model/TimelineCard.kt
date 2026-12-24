@@ -9,7 +9,9 @@ data class TimelineCard(
     val entry: JournalEntry,
     /** 前几张图片的缩略图文件名（已截断到 [MAX_CARD_THUMBS]）。 */
     val thumbNames: List<String>,
+    val totalImageCount: Int = thumbNames.size,
 ) {
+    val extraImageCount: Int get() = (totalImageCount - thumbNames.size).coerceAtLeast(0)
     val hasImages: Boolean get() = thumbNames.isNotEmpty()
 }
 

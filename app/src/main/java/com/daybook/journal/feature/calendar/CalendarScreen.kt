@@ -1,6 +1,21 @@
 package com.daybook.journal.feature.calendar
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,18 +68,24 @@ fun CalendarScreen(
     onOpenEntry: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = hiltViewModel(),
+    onNewEntry: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val locale = LocalConfiguration.current.locales[0]
+    val today = state.today
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             DaybookTopAppBar(
                 title = { Text(stringResource(R.string.nav_calendar)) },
+                scrollBehavior = scrollBehavior,
                 actions = {
-                    // 翻到几个月之外以后，一键回到今天
-                    TextButton(onClick = viewModel::goToToday) {
+                    val isOnToday = state.selectedDay == today &&
+                        state.visibleMonth == DayKeys.firstDayOfMonth(today)
+                    TextButton(onClick = viewModel::goToToday, enabled = !isOnToday) {
                         Text(stringResource(R.string.calendar_today))
                     }
                 },
@@ -82,21 +103,72 @@ fun CalendarScreen(
                 onNext = viewModel::showNextMonth,
             )
             WeekdayHeader()
-            MonthGrid(
-                month = state.visibleMonth,
-                selectedDay = state.selectedDay,
-                markers = state.markers,
-                onSelect = viewModel::selectDay,
-            )
+            AnimatedContent(
+                targetState = state,
+                contentKey = { it.visibleMonth },
+                modifier = Modifier.fillMaxWidth().pointerInput(viewModel) {
+                    var distance = 0f
+                    val threshold = 56.dp.toPx()
+                    detectHorizontalDragGestures(
+                        onDragStart = { distance = 0f },
+                        onDragEnd = {
+                            if (distance >= threshold) viewModel.showPreviousMonth()
+                            if (distance <= -threshold) viewModel.showNextMonth()
+                        },
+                    ) { _, delta -> distance += delta }
+                },
+                transitionSpec = {
+                    val direction = if (targetState.visibleMonth > initialState.visibleMonth) 1 else -1
+                    val duration = DaybookMotion.MEDIUM_MS
+                    (slideInHorizontally(tween(duration)) { it / 8 * direction } + fadeIn(tween(duration)))
+                        .togetherWith(
+                            slideOutHorizontally(tween(duration)) { -it / 8 * direction } + fadeOut(tween(duration)),
+                        )
+                },
+                label = "calendarMonth",
+            ) { monthState ->
+                MonthGrid(
+                    month = monthState.visibleMonth,
+                    selectedDay = monthState.selectedDay,
+                    markers = monthState.markers,
+                    today = today,
+                    onSelect = viewModel::selectDay,
+                )
+            }
 
             HorizontalDivider(
                 modifier = Modifier.padding(top = 8.dp),
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
 
+            val entryCount = state.selectedDayEntries.size
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = DaybookSpacing.screenHorizontal, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = DayKeys.formatShort(state.selectedDay, locale),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (entryCount > 0) {
+                    Text(
+                        text = pluralStringResource(R.plurals.calendar_entry_count, entryCount, entryCount),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (state.isLoading) return@Column
             if (state.selectedDayEntries.isEmpty()) {
                 EmptyState(
                     title = stringResource(R.string.calendar_day_empty),
+                    icon = R.drawable.ic_ph_calendar_dots,
+                    action = if (state.selectedDay == today) {
+                        { TextButton(onClick = onNewEntry) { Text(stringResource(R.string.calendar_write_today)) } }
+                    } else null,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -125,7 +197,7 @@ private fun MonthHeader(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
 ) {
-    val date = DayKeys.toLocalDate(if (month > 0) month else DayKeys.of(System.currentTimeMillis()))
+    val locale = LocalConfiguration.current.locales[0]
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -133,7 +205,7 @@ private fun MonthHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "${date.year}年${date.monthValue}月",
+            text = remember(month, locale) { DayKeys.formatYearMonth(month, locale) },
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(start = 12.dp),
@@ -156,12 +228,16 @@ private fun MonthHeader(
 
 @Composable
 private fun WeekdayHeader() {
+    val locale = LocalConfiguration.current.locales[0]
+    val labels = remember(locale) {
+        List(7) { column -> DayOfWeek.SUNDAY.plus(column.toLong()).getDisplayName(TextStyle.NARROW, locale) }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        WEEKDAY_LABELS.forEach { label ->
+        labels.forEach { label ->
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
@@ -178,6 +254,7 @@ private fun MonthGrid(
     month: Int,
     selectedDay: Int,
     markers: Map<Int, Int>,
+    today: Int,
     onSelect: (Int) -> Unit,
 ) {
     val firstDate = DayKeys.toLocalDate(DayKeys.firstDayOfMonth(month))
@@ -185,7 +262,6 @@ private fun MonthGrid(
     val leadingBlanks = firstDate.dayOfWeek.value % 7
     val daysInMonth = firstDate.lengthOfMonth()
     val rowCount = (leadingBlanks + daysInMonth + 6) / 7
-    val today = DayKeys.of(System.currentTimeMillis())
 
     Column(
         modifier = Modifier
@@ -208,7 +284,7 @@ private fun MonthGrid(
                                 dayOfMonth = dayOfMonth,
                                 isSelected = dayKey == selectedDay,
                                 isToday = dayKey == today,
-                                hasEntries = markers.containsKey(dayKey),
+                                entryCount = markers[dayKey] ?: 0,
                                 onClick = { onSelect(dayKey) },
                             )
                         }
@@ -224,7 +300,7 @@ private fun DayCell(
     dayOfMonth: Int,
     isSelected: Boolean,
     isToday: Boolean,
-    hasEntries: Boolean,
+    entryCount: Int,
     onClick: () -> Unit,
 ) {
     val background by animateColorAsState(
@@ -256,19 +332,15 @@ private fun DayCell(
                 style = MaterialTheme.typography.bodyMedium,
                 color = contentColor,
             )
-            Box(
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .size(4.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            !hasEntries -> Color.Transparent
-                            isSelected -> MaterialTheme.colorScheme.onPrimary
-                            else -> MaterialTheme.colorScheme.primary
-                        },
-                    ),
-            )
+            val dotColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+            Row(
+                modifier = Modifier.padding(top = 2.dp).height(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                repeat(entryCount.coerceIn(0, 3)) {
+                    Box(Modifier.size(4.dp).background(dotColor, CircleShape))
+                }
+            }
         }
     }
 }
@@ -315,5 +387,3 @@ private fun DayEntryRow(entry: JournalEntry, onClick: () -> Unit) {
         }
     }
 }
-
-private val WEEKDAY_LABELS = listOf("日", "一", "二", "三", "四", "五", "六")

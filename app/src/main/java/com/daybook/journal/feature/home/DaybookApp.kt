@@ -193,6 +193,7 @@ fun DaybookApp(
                     ProvideSharedScopes(sharedScope) {
                         CalendarScreen(
                             onOpenEntry = { entryId -> navController.navigate(editorRoute(entryId)) },
+                            onNewEntry = { navController.navigate(editorRoute(null)) },
                         )
                     }
                 }

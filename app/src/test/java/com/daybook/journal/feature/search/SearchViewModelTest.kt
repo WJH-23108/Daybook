@@ -92,7 +92,7 @@ class SearchViewModelTest {
         override fun search(query: String): Flow<List<JournalEntry>> = flowOf(emptyList())
         override suspend fun getDetail(entryId: String): EntryDetail? = null
         override suspend fun latestEntry(): JournalEntry? = null
-        override suspend fun randomEntry(): JournalEntry? = null
+        override suspend fun randomEntry(excludingId: String?): JournalEntry? = null
         override suspend fun hasEntryOnDay(dayKey: Int): Boolean = false
         override suspend fun createEntry(createdAt: Long): String = "fake-id"
         override suspend fun saveEntry(detail: EntryDetail) = Unit

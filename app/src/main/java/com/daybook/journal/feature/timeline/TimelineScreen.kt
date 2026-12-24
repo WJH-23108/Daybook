@@ -44,6 +44,10 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import com.daybook.journal.core.designsystem.DaybookMotion
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -298,6 +302,7 @@ fun TimelineScreen(
             state.cards.isEmpty() -> EmptyState(
                 title = stringResource(R.string.empty_timeline_title),
                 subtitle = stringResource(R.string.empty_timeline_subtitle),
+                icon = R.drawable.ic_ph_pencil_simple,
                 modifier = Modifier.fillMaxSize().padding(innerPadding),
             )
 
@@ -332,6 +337,18 @@ fun TimelineScreen(
                      */
                     val swipeState = rememberSwipeToDismissBoxState()
                     val latestCard by rememberUpdatedState(card)
+                    LaunchedEffect(swipeState, haptics) {
+                        val settled = SwipeToDismissBoxValue.Settled
+                        var previousTarget = settled
+                        snapshotFlow { swipeState.targetValue }.collect { target ->
+                            if (previousTarget == settled && target != settled &&
+                                swipeState.currentValue == settled
+                            ) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            previousTarget = target
+                        }
+                    }
 
                     LaunchedEffect(swipeState.currentValue) {
                         when (swipeState.currentValue) {
@@ -377,6 +394,7 @@ fun TimelineScreen(
                             SwipeActionBackground(
                                 direction = swipeState.dismissDirection,
                                 pinned = card.entry.pinned,
+                                armed = swipeState.targetValue != SwipeToDismissBoxValue.Settled,
                             )
                         },
                         modifier = Modifier
@@ -440,7 +458,7 @@ fun TimelineScreen(
                         pendingDelete = false
                         viewModel.deleteSelected()
                     },
-                ) { Text(stringResource(R.string.action_delete)) }
+                ) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = false }) {
@@ -567,9 +585,15 @@ private fun SelectionAction(
 private fun SwipeActionBackground(
     direction: SwipeToDismissBoxValue,
     pinned: Boolean,
+    armed: Boolean,
 ) {
     if (direction == SwipeToDismissBoxValue.Settled) return
 
+    val iconScale by animateFloatAsState(
+        targetValue = if (armed) 1f else 0.88f,
+        animationSpec = androidx.compose.animation.core.tween(DaybookMotion.FAST_MS),
+        label = "swipeIconScale",
+    )
     val isDelete = direction == SwipeToDismissBoxValue.EndToStart
     val container = if (isDelete) {
         MaterialTheme.colorScheme.errorContainer
@@ -597,6 +621,10 @@ private fun SwipeActionBackground(
                 ),
                 contentDescription = null,
                 tint = content,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
             )
             Spacer(Modifier.width(8.dp))
             Text(

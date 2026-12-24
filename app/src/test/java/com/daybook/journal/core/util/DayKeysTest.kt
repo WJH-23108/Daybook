@@ -5,8 +5,25 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Locale
 
 class DayKeysTest {
+
+    @Test
+    fun `formats the date short date month and time in Chinese and English`() {
+        val day = 20261014
+        val millis = millisOf(2026, 10, 14, 21, 3)
+        val chinese = Locale.SIMPLIFIED_CHINESE
+        val english = Locale.US
+        assertThat(DayKeys.formatDate(day, chinese)).isEqualTo("2026年10月14日")
+        assertThat(DayKeys.formatShort(day, chinese)).isEqualTo("10月14日 周三")
+        assertThat(DayKeys.formatYearMonth(day, chinese)).isEqualTo("2026年10月")
+        assertThat(DayKeys.formatTime(millis, zone, chinese)).isEqualTo("21:03")
+        assertThat(DayKeys.formatDate(day, english)).isEqualTo("Oct 14, 2026")
+        assertThat(DayKeys.formatShort(day, english)).isEqualTo("Oct 14 · Wed")
+        assertThat(DayKeys.formatYearMonth(day, english)).isEqualTo("October 2026")
+        assertThat(DayKeys.formatTime(millis, zone, english)).isEqualTo("9:03 PM")
+    }
 
     private val zone: ZoneId = ZoneId.of("Asia/Shanghai")
 

@@ -42,7 +42,7 @@ interface JournalRepository {
     suspend fun latestEntry(): JournalEntry?
 
     /** 随机一篇（随机回顾 / 桌面组件用）。 */
-    suspend fun randomEntry(): JournalEntry?
+    suspend fun randomEntry(excludingId: String? = null): JournalEntry?
 
     /** 今天是否已经写过（磁贴状态用）。 */
     suspend fun hasEntryOnDay(dayKey: Int): Boolean

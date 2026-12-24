@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
@@ -44,22 +45,37 @@ object DayKeys {
         return of0(date.withDayOfMonth(date.lengthOfMonth()))
     }
 
-    /** 显示用：`2026年10月14日`。 */
-    fun formatDate(dayKey: Int, locale: Locale = Locale.SIMPLIFIED_CHINESE): String =
-        DATE_FORMATTER.withLocale(locale).format(toLocalDate(dayKey))
+    fun formatDate(dayKey: Int, locale: Locale = Locale.getDefault()): String =
+        (if (locale.language == "zh") CHINESE_DATE else LOCAL_DATE)
+            .withLocale(locale).format(toLocalDate(dayKey))
 
-    /** 显示用：`10月14日 周三`。 */
-    fun formatShort(dayKey: Int, locale: Locale = Locale.SIMPLIFIED_CHINESE): String =
-        SHORT_FORMATTER.withLocale(locale).format(toLocalDate(dayKey))
+    fun formatShort(dayKey: Int, locale: Locale = Locale.getDefault()): String =
+        when (locale.language) {
+            "zh" -> CHINESE_SHORT
+            "en" -> if (locale.country in listOf("", "US", "CA")) ENGLISH_SHORT else LOCAL_SHORT
+            else -> LOCAL_SHORT
+        }.withLocale(locale).format(toLocalDate(dayKey))
 
-    /** epoch millis → `HH:mm`。 */
-    fun formatTime(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
-        TIME_FORMATTER.withLocale(Locale.SIMPLIFIED_CHINESE)
-            .format(Instant.ofEpochMilli(epochMillis).atZone(zone))
+    fun formatYearMonth(dayKey: Int, locale: Locale = Locale.getDefault()): String =
+        (if (locale.language == "zh") CHINESE_MONTH else LOCAL_MONTH)
+            .withLocale(locale).format(toLocalDate(dayKey))
+
+    fun formatTime(
+        epochMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = Locale.getDefault(),
+    ): String = (if (locale.language == "zh") CHINESE_TIME else LOCAL_TIME)
+        .withLocale(locale).format(Instant.ofEpochMilli(epochMillis).atZone(zone))
 
     private fun of0(date: LocalDate): Int = date.year * 10000 + date.monthValue * 100 + date.dayOfMonth
 
-    private val DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy年M月d日")
-    private val SHORT_FORMATTER = DateTimeFormatter.ofPattern("M月d日 EEE")
-    private val TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm")
+    private val CHINESE_DATE = DateTimeFormatter.ofPattern("yyyy年M月d日")
+    private val CHINESE_SHORT = DateTimeFormatter.ofPattern("M月d日 EEE")
+    private val CHINESE_MONTH = DateTimeFormatter.ofPattern("yyyy年M月")
+    private val CHINESE_TIME = DateTimeFormatter.ofPattern("HH:mm")
+    private val LOCAL_DATE = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    private val ENGLISH_SHORT = DateTimeFormatter.ofPattern("MMM d · EEE")
+    private val LOCAL_SHORT = DateTimeFormatter.ofPattern("d MMM · EEE")
+    private val LOCAL_MONTH = DateTimeFormatter.ofPattern("LLLL yyyy")
+    private val LOCAL_TIME = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 }

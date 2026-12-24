@@ -21,7 +21,7 @@
     <string name="action_deselect_all">Deselect all</string>
 
     <string name="empty_timeline_title">No entries yet</string>
-    <string name="empty_timeline_subtitle">Tap the button below to start</string>
+    <string name="empty_timeline_subtitle">Use the buttons below to write or dictate your first entry</string>
     <string name="empty_placeholder">Coming soon</string>
 
     <!-- Editor -->
@@ -31,7 +31,7 @@
     <string name="editor_paste_image">Paste image</string>
     <string name="editor_delete">Delete entry</string>
     <string name="editor_delete_confirm_title">Delete this entry?</string>
-    <string name="editor_delete_confirm_text">This cannot be undone. Its images are removed too.</string>
+    <string name="editor_delete_confirm_text">You can undo within 3 seconds.</string>
     <string name="editor_gallery">Gallery</string>
     <string name="editor_camera">Camera</string>
     <string name="editor_emoji">Emoji</string>
@@ -176,4 +176,23 @@
     <!-- Quick settings tile -->
     <string name="tile_label">Write journal</string>
     <string name="tile_written_today">Written today</string>
+    <string name="editor_block_hint">Write something…</string>
+    <string name="editor_image_missing">Image missing</string>
+    <string name="editor_remove_image">Remove image</string>
+    <string name="editor_image_import_failed">Couldn’t import the image</string>
+    <string name="editor_pinned_delete_blocked">Unpin this entry before deleting it</string>
+    <string name="emoji_recent">Recently used</string>
+    <string name="emoji_common">Frequently used</string>
+    <string name="settings_font_small">Small</string>
+    <string name="settings_font_normal">Standard</string>
+    <string name="settings_font_large">Large</string>
+    <string name="settings_font_extra_large">Extra large</string>
+    <string name="search_clear">Clear search</string>
+    <string name="calendar_write_today">Write today’s first entry</string>
+    <string name="widget_image_only">Photo entry</string>
+    <string name="viewer_page">%1$d / %2$d</string>
+    <plurals name="calendar_entry_count">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
 </resources>

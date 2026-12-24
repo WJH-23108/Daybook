@@ -10,6 +10,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /**
  * 全 App 统一的顶部栏配色。
@@ -46,7 +50,7 @@ fun DaybookTopAppBar(
 ) {
     TopAppBar(
         title = title,
-        modifier = modifier,
+        modifier = modifier.scrollEdge(scrollBehavior, MaterialTheme.colorScheme.outlineVariant),
         navigationIcon = navigationIcon,
         actions = actions,
         scrollBehavior = scrollBehavior,
@@ -66,10 +70,27 @@ fun DaybookLargeTopAppBar(
 ) {
     LargeTopAppBar(
         title = title,
-        modifier = modifier,
+        modifier = modifier.scrollEdge(scrollBehavior, MaterialTheme.colorScheme.outlineVariant, large = true),
         navigationIcon = navigationIcon,
         actions = actions,
         scrollBehavior = scrollBehavior,
         colors = daybookTopAppBarColors(),
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+private fun Modifier.scrollEdge(
+    behavior: TopAppBarScrollBehavior?,
+    color: Color,
+    large: Boolean = false,
+): Modifier = if (behavior == null) this else drawWithContent {
+    drawContent()
+    // 在绘制阶段读滚动状态，顶栏内容无需随细线透明度一起重组。
+    val fraction = behavior.state.overlappedFraction *
+        (if (large) behavior.state.collapsedFraction else 1f)
+    if (fraction > 0f) {
+        val width = 0.5.dp.toPx().coerceAtLeast(1f)
+        val y = size.height - width / 2f
+        drawLine(color.copy(alpha = fraction * 0.5f), Offset(0f, y), Offset(size.width, y), width)
+    }
 }

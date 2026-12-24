@@ -20,6 +20,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.daybook.journal.R
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +91,8 @@ fun BlockItem(
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
+    cursorEdit: EditorCursorEdit? = null,
+    onSelectionChange: (TextRange) -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxWidth()) {
         when (block) {
@@ -99,6 +102,8 @@ fun BlockItem(
                 onFocusHandled = onFocusHandled,
                 onTextChange = onTextChange,
                 onFocused = onTextFocused,
+                cursorEdit = cursorEdit,
+                onSelectionChange = onSelectionChange,
             )
 
             is EntryBlock.Image -> ImageBlockView(
@@ -129,6 +134,8 @@ private fun TextBlockEditor(
     onFocusHandled: () -> Unit,
     onTextChange: (String) -> Unit,
     onFocused: () -> Unit,
+    cursorEdit: EditorCursorEdit?,
+    onSelectionChange: (TextRange) -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -168,8 +175,12 @@ private fun TextBlockEditor(
     /** 每次「轻点」+1，驱动下面重新计算位置并弹菜单。 */
     var menuRequest by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(text) {
-        if (field.text != text) {
+    var appliedEdit by remember { mutableStateOf<EditorCursorEdit?>(null) }
+    LaunchedEffect(text, cursorEdit) {
+        if (cursorEdit != null && cursorEdit != appliedEdit) {
+            appliedEdit = cursorEdit
+            field = TextFieldValue(text = text, selection = TextRange(cursorEdit.selection.end.coerceIn(0, text.length)))
+        } else if (field.text != text) {
             field = TextFieldValue(text = text, selection = TextRange(text.length))
         }
     }
@@ -185,6 +196,7 @@ private fun TextBlockEditor(
         if (requestFocusToken != null) {
             runCatching { focusRequester.requestFocus() }
             field = field.copy(selection = TextRange(field.text.length))
+            onSelectionChange(field.selection)
             keyboard?.show()
             onFocusHandled()
         }
@@ -231,6 +243,7 @@ private fun TextBlockEditor(
                     val merged = current.text.replaceRange(sel.min, sel.max, clip)
                     field = current.copy(text = merged, selection = TextRange(sel.min + clip.length))
                     onTextChange(merged)
+                    onSelectionChange(field.selection)
                 }
             } else {
                 null
@@ -243,6 +256,7 @@ private fun TextBlockEditor(
                     val merged = current.text.removeRange(sel.min, sel.max)
                     field = current.copy(text = merged, selection = TextRange(sel.min))
                     onTextChange(merged)
+                    onSelectionChange(field.selection)
                 }
             } else {
                 null
@@ -250,6 +264,7 @@ private fun TextBlockEditor(
             onSelectAllRequested = if (content.isNotEmpty()) {
                 {
                     field = field.copy(selection = TextRange(0, content.length))
+                    onSelectionChange(field.selection)
                     // 全选之后菜单要「升级」成带复制/剪切的版本
                     menuRequest++
                 }
@@ -277,6 +292,7 @@ private fun TextBlockEditor(
                  */
                 val textChanged = new.text != field.text
                 field = new
+                if (focused) onSelectionChange(new.selection)
                 if (textChanged) {
                     onTextChange(new.text)
                     // 一开始打字就把「再次点击」弹出的菜单收掉，免得挡着字
@@ -292,6 +308,8 @@ private fun TextBlockEditor(
                         keyboard?.show()
                         // 通知外层：把这一段滚到视野中央
                         onFocused()
+                        val selection = cursorEdit?.takeIf { it != appliedEdit }?.selection ?: field.selection
+                        onSelectionChange(selection)
                     } else {
                         textToolbar.hide()
                     }
@@ -358,7 +376,7 @@ private fun TextBlockEditor(
                 Box(modifier = Modifier.onGloballyPositioned { fieldCoordinates = it }) {
                     if (field.text.isEmpty()) {
                         Text(
-                            text = "写点什么…",
+                            text = stringResource(R.string.editor_block_hint),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         )
@@ -448,7 +466,7 @@ private fun ImageBlockView(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "图片已丢失",
+                    text = stringResource(R.string.editor_image_missing),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -501,7 +519,7 @@ private fun ImageBlockView(
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_ph_x),
-                contentDescription = "删除图片",
+                contentDescription = stringResource(R.string.editor_remove_image),
                 tint = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier.size(16.dp),
             )

@@ -22,7 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.daybook.journal.core.designsystem.DaybookSpacing
-import com.daybook.journal.domain.model.EntryBlock
+import androidx.compose.ui.res.stringResource
+import com.daybook.journal.R
 
 /** Emoji 面板的用途：插入正文，还是设为心情。 */
 enum class EmojiTarget { Body, Mood }
@@ -55,10 +56,10 @@ fun EmojiPickerSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (recent.isNotEmpty()) {
-                SectionLabel("最近使用")
+                SectionLabel(stringResource(R.string.emoji_recent))
                 EmojiGrid(emoji = recent, onPick = onPick)
             }
-            SectionLabel("常用")
+            SectionLabel(stringResource(R.string.emoji_common))
             EmojiGrid(emoji = COMMON_EMOJI, onPick = onPick)
         }
     }
@@ -107,11 +108,3 @@ private val COMMON_EMOJI: List<String> = listOf(
     "📖", "✍️", "💻", "🎧", "🎬", "🏃", "🚴", "🧘",
     "🚗", "✈️", "🏠", "🏢", "📝", "✅", "❌", "❗",
 )
-
-/** 把 Emoji 插到某个文本块末尾（[blockId] 为空时插到第一个文本块）。 */
-internal fun appendEmojiToBlock(blocks: List<EntryBlock>, blockId: String?, glyph: String): List<EntryBlock> {
-    val targetId = blockId ?: blocks.filterIsInstance<EntryBlock.Text>().firstOrNull()?.id
-    return blocks.map { block ->
-        if (block is EntryBlock.Text && block.id == targetId) block.copy(text = block.text + glyph) else block
-    }
-}

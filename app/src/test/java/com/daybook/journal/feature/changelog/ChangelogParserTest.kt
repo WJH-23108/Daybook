@@ -2,6 +2,7 @@ package com.daybook.journal.feature.changelog
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import java.io.File
 
 /**
  * 更新日志解析的回归测试。
@@ -10,6 +11,16 @@ import org.junit.Test
  * （比如简介被当成普通段落忽略掉），所以把契约钉在这里。
  */
 class ChangelogParserTest {
+
+    @Test
+    fun `release notes for 0 19 0 have a summary and flat items`() {
+        val changelog = generateSequence(File(".").canonicalFile) { it.parentFile }
+            .map { it.resolve("CHANGELOG.md") }.first { it.isFile }
+        val release = parseChangelog(changelog.readText()).first { it.version == "0.19.0" }
+        assertThat(release.summary).isNotEmpty()
+        assertThat(release.groups.single().title.orEmpty()).isEmpty()
+        assertThat(release.groups.single().items).isNotEmpty()
+    }
 
     @Test
     fun `parses version, date, summary and grouped items`() {

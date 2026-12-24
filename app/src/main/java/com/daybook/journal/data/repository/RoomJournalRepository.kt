@@ -56,9 +56,11 @@ class RoomJournalRepository @Inject constructor(
         ) { rows, thumbs ->
             val thumbsByEntry = thumbs.groupBy({ it.entryId }, { it.thumbName })
             rows.map { row ->
+                val allThumbs = thumbsByEntry[row.id].orEmpty()
                 TimelineCard(
                     entry = row.toDomain(),
-                    thumbNames = thumbsByEntry[row.id]?.take(MAX_CARD_THUMBS).orEmpty(),
+                    thumbNames = allThumbs.take(MAX_CARD_THUMBS),
+                    totalImageCount = allThumbs.size,
                 )
             }
         }
@@ -109,7 +111,7 @@ class RoomJournalRepository @Inject constructor(
 
     override suspend fun latestEntry(): JournalEntry? = entryDao.latest()?.toDomain()
 
-    override suspend fun randomEntry(): JournalEntry? = entryDao.random()?.toDomain()
+    override suspend fun randomEntry(excludingId: String?): JournalEntry? = entryDao.random(excludingId)?.toDomain()
 
     override suspend fun hasEntryOnDay(dayKey: Int): Boolean = entryDao.countOnDay(dayKey) > 0
 

@@ -1,6 +1,9 @@
 package com.daybook.journal.feature.editor
 
 import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.compose.ui.text.TextRange
+import com.daybook.journal.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,7 +11,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.daybook.journal.core.ui.VoiceHost
-import com.daybook.journal.core.ui.appendEmojiToBlock
 import com.daybook.journal.core.util.DayKeys
 import com.daybook.journal.data.media.ImageStore
 import com.daybook.journal.data.media.VoiceInputController
@@ -23,11 +25,17 @@ import com.daybook.journal.domain.repository.JournalRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
+
+data class EditorCursorEdit(val blockId: String, val selection: TextRange, val revision: Int)
 
 enum class SaveState { Pending, Saving, Saved }
 
@@ -46,7 +54,8 @@ data class EditorUiState(
     /** 置位后页面应自行关闭（保存完毕或已删除）。 */
     val finished: Boolean = false,
     /** 一次性提示（Snackbar），消费后置空。 */
-    val message: String? = null,
+    @StringRes val message: Int? = null,
+    val cursorEdit: EditorCursorEdit? = null,
 ) {
     /** 一张白纸：没写一个字，也没选心情、没加图片。 */
     val isBlank: Boolean
@@ -134,6 +143,11 @@ class EditorViewModel @Inject constructor(
         private set
 
     private var saveJob: Job? = null
+    private var exitJob: Job? = null
+    private val saveMutex = Mutex()
+    private var editRevision = 0
+    private var lastFocusedBlockId: String? = null
+    private var lastSelection: TextRange? = null
 
     init {
         load()
@@ -245,10 +259,39 @@ class EditorViewModel @Inject constructor(
         scheduleSave()
     }
 
-    fun insertEmoji(glyph: String) {
-        state = state.copy(blocks = appendEmojiToBlock(state.blocks, null, glyph))
-        viewModelScope.launch { repository.rememberEmoji(glyph) }
+    // 光标移动只更新插入位置，避免重建块列表打断选词。
+    fun onSelectionChange(blockId: String, selection: TextRange) {
+        lastFocusedBlockId = blockId
+        lastSelection = selection
+    }
+
+    private fun insertionTarget(): EntryBlock.Text = state.blocks.filterIsInstance<EntryBlock.Text>()
+        .let { blocks -> blocks.firstOrNull { it.id == lastFocusedBlockId } ?: blocks.lastOrNull() }
+        ?: newTextBlock()
+
+    private fun replaceText(target: EntryBlock.Text, range: TextRange, text: String) {
+        val updated = target.copy(text = target.text.replaceRange(range.min, range.max, text))
+        val selection = TextRange(range.min + text.length)
+        val blocks = if (target in state.blocks) {
+            state.blocks.map { if (it.id == target.id) updated else it }
+        } else {
+            state.blocks + updated
+        }
+        if (lastFocusedBlockId == target.id) lastSelection = selection
+        state = state.copy(
+            blocks = blocks,
+            cursorEdit = EditorCursorEdit(target.id, selection, (state.cursorEdit?.revision ?: 0) + 1),
+        )
         scheduleSave()
+    }
+
+    fun insertEmoji(glyph: String) {
+        val target = insertionTarget()
+        val range = lastSelection?.takeIf { target.id == lastFocusedBlockId }
+            ?.let { TextRange(it.start.coerceIn(0, target.text.length), it.end.coerceIn(0, target.text.length)) }
+            ?: TextRange(target.text.length)
+        replaceText(target, range, glyph)
+        viewModelScope.launch { repository.rememberEmoji(glyph) }
     }
 
     /** 导入图片：压缩落盘 → 入库 → 追加「图片块 + 后续文本块」。 */
@@ -256,7 +299,7 @@ class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             val image = imageStore.importFrom(uri)
             if (image == null) {
-                state = state.copy(message = "图片导入失败")
+                state = state.copy(message = R.string.editor_image_import_failed)
                 return@launch
             }
             repository.addImage(image)
@@ -344,35 +387,20 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    /**
-     * 把语音识别出的文字接到**第一段**末尾。
-     *
-     * 不另起一段 —— 语音是在补足正在写的内容，跟着第一行走就行；
-     * 想分段由用户自己回车。
-     */
     fun appendText(text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
 
-        val firstText = state.blocks.firstOrNull { it is EntryBlock.Text } as? EntryBlock.Text
-        if (firstText == null) {
-            // 只有图片、一个字都没有时，本来就没有段落可写，才补一段
-            state = state.copy(
-                blocks = state.blocks + EntryBlock.Text(id = newId(), text = trimmed),
-            )
-        } else {
-            state = state.copy(
-                blocks = state.blocks.map { block ->
-                    if (block.id == firstText.id) {
-                        EntryBlock.Text(id = block.id, text = firstText.text + trimmed)
-                    } else {
-                        block
-                    }
-                },
-            )
-        }
-        scheduleSave()
+        val target = insertionTarget()
+        // 拉丁单词之间留空格，中文与已有标点保持原样。
+        val separator = if (target.text.lastOrNull()?.isLatinWordPart() == true &&
+            trimmed.first().isLatinWordPart()
+        ) " " else ""
+        replaceText(target, TextRange(target.text.length), separator + trimmed)
     }
+
+    private fun Char.isLatinWordPart(): Boolean =
+        isDigit() || Character.UnicodeScript.of(code) == Character.UnicodeScript.LATIN
 
     // ---------- 生命周期 ----------
 
@@ -387,51 +415,62 @@ class EditorViewModel @Inject constructor(
      * 时间线上也就不会闪出一条空记录。
      */
     fun onClose() {
-        viewModelScope.launch {
-            saveJob?.cancel()
-            if (persistedId != null) persist()
-            state = state.copy(finished = true)
+        if (exitJob?.isActive == true || state.finished) return
+        saveJob?.cancel()
+        exitJob = viewModelScope.launch {
+            saveMutex.withLock {
+                do {
+                    val revision = editRevision
+                    if (persistedId != null || !state.isBlank) persist()
+                } while (editRevision != revision)
+                state = state.copy(finished = true)
+            }
         }
     }
 
     fun deleteEntry() {
-        viewModelScope.launch {
-            saveJob?.cancel()
-            val id = persistedId
-            if (id != null) {
-                /*
-                 * 置顶保护：设置里开了之后，已置顶的日记不允许删除。
-                 *
-                 * 判断放在这里而不是 UI 层，是因为删除入口有三个
-                 * （编辑器菜单、时间线左滑、多选批量），只有一处能保证不漏。
-                 */
-                val protect = settingsRepository.settings.first().protectPinned
-                if (protect && state.pinned) {
-                    state = state.copy(message = "已置顶，无法删除")
-                    return@launch
-                }
-                // 软删除：交给时间线页弹撤销条，撤销窗口过后才真删
-                repository.deleteEntry(id)
-                recentlyDeleted.mark(listOf(id))
-            }
-            persistedId = null
-            state = state.copy(finished = true)
+        if (exitJob?.isActive == true || state.finished) return
+        exitJob = viewModelScope.launch {
+            saveMutex.withLock { deletePersistedEntry() }
         }
+    }
+
+    private suspend fun deletePersistedEntry() {
+        val id = persistedId
+        if (id != null && settingsRepository.settings.first().protectPinned && state.pinned) {
+            state = state.copy(message = R.string.editor_pinned_delete_blocked)
+            return
+        }
+
+        saveJob?.cancel()
+        if (id != null) {
+            // 撤销条由返回后的时间线接手，退出编辑器后仍然可撤销。
+            repository.deleteEntry(id)
+            recentlyDeleted.mark(listOf(id))
+        }
+        persistedId = null
+        state = state.copy(finished = true)
     }
 
     // ---------- 自动保存 ----------
 
     private fun scheduleSave() {
+        editRevision++
+        if (exitJob?.isActive == true || state.finished) return
         state = state.copy(saveState = SaveState.Pending)
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             delay(SAVE_DEBOUNCE_MS)
-            persist()
+            saveMutex.withLock {
+                // 创建和写入之间若被取消，会留下空记录。
+                withContext(NonCancellable) { persist() }
+            }
         }
     }
 
     private suspend fun persist() {
         val snapshot = state
+        val revision = editRevision
 
         /*
          * 空内容不落库。
@@ -452,7 +491,7 @@ class EditorViewModel @Inject constructor(
                  */
                 persistedId = null
             }
-            state = state.copy(saveState = SaveState.Saved)
+            if (editRevision == revision) state = state.copy(saveState = SaveState.Saved)
             return
         }
 
@@ -483,6 +522,8 @@ class EditorViewModel @Inject constructor(
                 images = snapshot.images,
             ),
         )
+        // 避免旧快照保存完成时，把新输入的状态标成已保存或清理它的段落。
+        if (editRevision != revision) return
         state = state.copy(saveState = SaveState.Saved)
 
         /*

@@ -3,7 +3,7 @@
 一个**离线优先**的安卓日记 App：简约、优雅、不联网、不打扰。
 
 Material 3 · Jetpack Compose · Room · Glance AppWidget · Quick Settings Tile
-版本 `0.18.8`（`versionCode` 68）· 包名 `com.daybook.journal` · Kotlin 2.0.21 · AGP 8.6.1 · `compileSdk 35` / `targetSdk 35` / `minSdk 26`
+版本 `0.19.0`（`versionCode` 69）· 包名 `com.daybook.journal` · Kotlin 2.0.21 · AGP 8.6.1 · `compileSdk 35` / `targetSdk 35` / `minSdk 26`
 
 ---
 
@@ -45,8 +45,8 @@ Material 3 · Jetpack Compose · Room · Glance AppWidget · Quick Settings Tile
 
 | 目录 | 内容 | 用途 |
 |---|---|---|
-| `release\` | `daybook-v0.18.8-release.apk`（5.2 MB） | **日常安装用这个** |
-| `dist\` | `daybook-v0.18.8-debug.apk`（22.4 MB） | 开发调试用 |
+| `release\` | `daybook-v0.19.0-release.apk`（5.3 MB） | **日常安装用这个** |
+| `dist\` | `daybook-v0.19.0-debug.apk`（22.4 MB） | 开发调试用 |
 
 **为什么日常该装 release**：debug 包没有 R8 优化，也没有 AOT 编译，冷启动时「首次执行」
 的开销全都要现场解释/JIT，表现就是打开 App 那一下明显掉帧。实测同一份代码、
@@ -199,7 +199,7 @@ Gradle 模块和 Java 包是两个维度，不必对齐。
 `:core`（设计系统 + 领域模型）发布为 Maven 包，坐标：
 
 ```kotlin
-implementation("com.daybook.journal:core:0.18.8")
+implementation("com.daybook.journal:core:0.19.0")
 ```
 
 ### 自动发布（推荐）

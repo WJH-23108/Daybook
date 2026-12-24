@@ -23,6 +23,8 @@ data class CalendarUiState(
     /** 该月每天有几篇，用于打点。 */
     val markers: Map<Int, Int> = emptyMap(),
     val selectedDayEntries: List<JournalEntry> = emptyList(),
+    val today: Int = DayKeys.of(System.currentTimeMillis()),
+    val isLoading: Boolean = true,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -31,7 +33,7 @@ class CalendarViewModel @Inject constructor(
     private val repository: JournalRepository,
 ) : ViewModel() {
 
-    private val today: Int = DayKeys.of(System.currentTimeMillis())
+    private val today: Int get() = DayKeys.of(System.currentTimeMillis())
 
     private val _visibleMonth = MutableStateFlow(DayKeys.firstDayOfMonth(today))
     private val _selectedDay = MutableStateFlow(today)
@@ -51,6 +53,8 @@ class CalendarViewModel @Inject constructor(
                         selectedDay = day,
                         markers = markers,
                         selectedDayEntries = entries,
+                        today = today,
+                        isLoading = false,
                     )
                 }
             }
